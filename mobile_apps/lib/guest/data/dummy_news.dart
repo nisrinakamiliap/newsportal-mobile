@@ -9,6 +9,8 @@ class NewsItem {
     required this.publishedAt,
     this.author,
     this.imageUrl,
+    this.source = 'NewsPortal',
+    this.isBreaking = false,
   });
 
   final int id;
@@ -24,8 +26,14 @@ class NewsItem {
   final String publishedAt;
   final String? author;
 
-  /// Jika null, UI menampilkan placeholder gambar.
+  /// Jika null atau gagal dimuat, UI menampilkan placeholder gambar.
   final String? imageUrl;
+
+  /// Nama media/sumber berita.
+  final String source;
+
+  /// Penanda berita utama (Breaking News).
+  final bool isBreaking;
 }
 
 const String allCategoryLabel = 'Semua';
@@ -57,6 +65,10 @@ const NewsItem dummyHeadline = NewsItem(
   time: '1 jam lalu',
   publishedAt: '9 Desember 2026, 18:30 WIB',
   author: 'Redaksi NewsPortal',
+  source: 'NewsPortal Nasional',
+  isBreaking: true,
+  imageUrl:
+      'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1000&q=80',
 );
 
 const List<NewsItem> dummyLatestNews = [
@@ -73,6 +85,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '2 jam lalu',
     publishedAt: '9 Desember 2026, 17:15 WIB',
     author: 'Dewi Lestari',
+    source: 'Jurnal Pasar',
+    imageUrl:
+        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 3,
@@ -88,6 +103,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '3 jam lalu',
     publishedAt: '9 Desember 2026, 16:00 WIB',
     author: 'Raka Pratama',
+    source: 'Tekno Nusantara',
+    imageUrl:
+        'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 4,
@@ -102,6 +120,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '5 jam lalu',
     publishedAt: '9 Desember 2026, 14:20 WIB',
     author: 'Bima Santoso',
+    source: 'Arena Olahraga',
+    imageUrl:
+        'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 5,
@@ -115,6 +136,9 @@ const List<NewsItem> dummyLatestNews = [
     category: 'Hiburan',
     time: '6 jam lalu',
     publishedAt: '9 Desember 2026, 13:00 WIB',
+    source: 'Layar Budaya',
+    imageUrl:
+        'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 6,
@@ -129,6 +153,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '8 jam lalu',
     publishedAt: '9 Desember 2026, 11:10 WIB',
     author: 'dr. Anisa Rahma',
+    source: 'Medika Harian',
+    imageUrl:
+        'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 7,
@@ -143,6 +170,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '9 jam lalu',
     publishedAt: '9 Desember 2026, 10:00 WIB',
     author: 'Redaksi NewsPortal',
+    source: 'NewsPortal Nasional',
+    imageUrl:
+        'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80',
   ),
   NewsItem(
     id: 8,
@@ -157,6 +187,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '10 jam lalu',
     publishedAt: '9 Desember 2026, 09:00 WIB',
     author: 'Dewi Lestari',
+    source: 'Jurnal Pasar',
+    imageUrl:
+        'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=600&q=80',
   ),
 ];
 
