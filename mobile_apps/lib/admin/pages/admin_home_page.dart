@@ -1,39 +1,284 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/navigation/app_routes.dart';
+import '../../core/services/api_service.dart';
+import 'admin_articles_page.dart';
+import 'admin_categories_page.dart';
 
-/// Placeholder Admin Home. Fitur CRUD adalah tanggung jawab Anggota 3.
-class AdminHomePage extends StatelessWidget {
-  const AdminHomePage({super.key});
+class AdminHomePage extends StatefulWidget {
+  final String token;
+
+  const AdminHomePage({
+    super.key,
+    required this.token,
+  });
+
+  @override
+  State<AdminHomePage> createState() => _AdminHomePageState();
+}
+
+class _AdminHomePageState extends State<AdminHomePage> {
+  late Future<Map<String, dynamic>> statsFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    statsFuture = ApiService.getAdminStats(widget.token);
+  }
+
+  void refreshStats() {
+    setState(() {
+      statsFuture = ApiService.getAdminStats(widget.token);
+    });
+  }
+
+  Future<void> openArticlesPage() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AdminArticlesPage(
+          token: widget.token,
+        ),
+      ),
+    );
+
+    if (mounted) {
+      refreshStats();
+    }
+  }
+
+  Future<void> openCategoriesPage() async {
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (context) => AdminCategoriesPage(
+        token: widget.token,
+      ),
+    ),
+  );
+
+  if (mounted) {
+    refreshStats();
+  }
+}
+  Widget statCard(String title, dynamic value, IconData icon) {
+    return Card(
+      elevation: 1,
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 28, color: const Color(0xFF172B4D)),
+            const SizedBox(height: 14),
+            Text(
+              '$value',
+              style: const TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF172B4D),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 13,
+                color: Colors.black54,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget menuCard({
+    required String title,
+    required String description,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    return Card(
+      color: Colors.white,
+      elevation: 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFFE9EDF5),
+          child: Icon(icon, color: const Color(0xFF172B4D)),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(description),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onTap,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Admin')),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Admin Home',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              const Text('Halaman ini masih placeholder.'),
-              const SizedBox(height: 24),
-              OutlinedButton(
-                onPressed: () => Navigator.pushNamedAndRemoveUntil(
-                  context,
-                  AppRoutes.guestHome,
-                  (route) => false,
-                ),
-                child: const Text('Kembali ke Guest Home'),
-              ),
-            ],
+      backgroundColor: const Color(0xFFF7F7F8),
+      appBar: AppBar(
+        title: const Text('Dashboard Admin'),
+        actions: [
+          IconButton(
+            onPressed: refreshStats,
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Muat ulang statistik',
           ),
+        ],
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async {
+          refreshStats();
+          await statsFuture;
+        },
+        child: ListView(
+          padding: const EdgeInsets.all(20),
+          children: [
+            const Text(
+              'Selamat Datang, Admin!',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF172B4D),
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'Berikut ringkasan data NewsHub saat ini.',
+              style: TextStyle(color: Colors.black54),
+            ),
+            const SizedBox(height: 22),
+
+            FutureBuilder<Map<String, dynamic>>(
+              future: statsFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState ==
+                    ConnectionState.waiting) {
+                  return const Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(
+                      child: CircularProgressIndicator(),
+                    ),
+                  );
+                }
+
+                if (snapshot.hasError) {
+                  return Column(
+                    children: [
+                      const Icon(
+                        Icons.error_outline,
+                        size: 40,
+                        color: Colors.red,
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Gagal mengambil statistik:\n${snapshot.error}',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      ElevatedButton(
+                        onPressed: refreshStats,
+                        child: const Text('Coba Lagi'),
+                      ),
+                    ],
+                  );
+                }
+
+                final data = snapshot.data!;
+
+                return GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  crossAxisSpacing: 12,
+                  mainAxisSpacing: 12,
+                  childAspectRatio: 1.25,
+                  children: [
+                    statCard(
+                      'Total Artikel',
+                      data['articles'] ?? 0,
+                      Icons.article_outlined,
+                    ),
+                    statCard(
+                      'Total Kategori',
+                      data['categories'] ?? 0,
+                      Icons.category_outlined,
+                    ),
+                    statCard(
+                      'Total Anggota',
+                      data['members'] ?? 0,
+                      Icons.people_outline,
+                    ),
+                    statCard(
+                      'Total Komentar',
+                      data['comments'] ?? 0,
+                      Icons.comment_outlined,
+                    ),
+                    statCard(
+                      'Total Reaksi',
+                      data['reactions'] ?? 0,
+                      Icons.favorite_border,
+                    ),
+                  ],
+                );
+              },
+            ),
+
+            const SizedBox(height: 28),
+
+            const Text(
+              'Pengelolaan Konten',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF172B4D),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            menuCard(
+              title: 'Manajemen Berita',
+              description: 'Lihat dan kelola berita NewsHub',
+              icon: Icons.article_outlined,
+              onTap: openArticlesPage,
+            ),
+            const SizedBox(height: 10),
+
+            menuCard(
+              title: 'Manajemen Kategori',
+              description: 'Tambah dan kelola kategori berita',
+              icon: Icons.category_outlined,
+              onTap: openCategoriesPage,
+            ),
+          ],
         ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Kembali ke halaman Guest',
+        onPressed: () {
+          Navigator.pushNamedAndRemoveUntil(
+            context,
+            AppRoutes.guestHome,
+            (route) => false,
+          );
+        },
+        child: const Icon(Icons.home),
       ),
     );
   }
