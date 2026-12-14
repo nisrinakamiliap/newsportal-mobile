@@ -1,8 +1,9 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/navigation/app_routes.dart';
+import '../../core/services/api_service.dart';
 
-/// Placeholder login: belum ada autentikasi sungguhan.
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
 
@@ -11,8 +12,14 @@ class LoginPage extends StatefulWidget {
 }
 
 class _LoginPageState extends State<LoginPage> {
-  final _emailController = TextEditingController();
+  final _emailController = TextEditingController(
+    text: 'admin@example.com',
+  );
+
   final _passwordController = TextEditingController();
+
+  bool _isLoading = false;
+  bool _isPasswordVisible = false;
 
   @override
   void dispose() {
@@ -21,10 +28,62 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  void _onLogin() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Login belum terhubung ke backend.')),
-    );
+  Future<void> _onLogin() async {
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Email dan password harus diisi.'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isLoading = true);
+
+    try {
+      final result = await ApiService.login(email, password);
+
+      if (!mounted) return;
+
+      final user = Map<String, dynamic>.from(result['user']);
+      final token = result['token'].toString();
+      final role = user['role'].toString();
+
+      if (role == 'admin') {
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.adminHome,
+          arguments: token,
+        );
+      } else if (role == 'member') {
+  Navigator.pushReplacementNamed(
+    context,
+    AppRoutes.memberHome,
+    arguments: token,
+  );
+} else {
+  ScaffoldMessenger.of(context).showSnackBar(
+    const SnackBar(
+      content: Text('Role akun tidak dikenali.'),
+    ),
+  );
+}
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Login gagal: $e'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLoading = false);
+      }
+    }
   }
 
   void _backToGuest() {
@@ -38,6 +97,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return Scaffold(
       appBar: AppBar(title: const Text('NewsPortal')),
       body: SafeArea(
@@ -49,27 +109,71 @@ class _LoginPageState extends State<LoginPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('Masuk', style: theme.textTheme.headlineMedium),
+                  Text(
+                    'Masuk',
+                    style: theme.textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: 4),
                   Text(
                     'Masuk untuk mengakses akun Anda.',
                     style: theme.textTheme.bodyMedium,
                   ),
                   const SizedBox(height: 24),
+
                   TextField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(labelText: 'Email'),
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      prefixIcon: Icon(Icons.email_outlined),
+                    ),
                   ),
+
                   const SizedBox(height: 16),
+
                   TextField(
                     controller: _passwordController,
-                    obscureText: true,
-                    decoration: const InputDecoration(labelText: 'Password'),
+                    obscureText: !_isPasswordVisible,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock_outline),
+                      suffixIcon: IconButton(
+                        tooltip: _isPasswordVisible
+                            ? 'Sembunyikan password'
+                            : 'Lihat password',
+                        icon: Icon(
+                          _isPasswordVisible
+                              ? Icons.visibility
+                              : Icons.visibility_off,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _isPasswordVisible =
+                                !_isPasswordVisible;
+                          });
+                        },
+                      ),
+                    ),
                   ),
+
                   const SizedBox(height: 24),
-                  FilledButton(onPressed: _onLogin, child: const Text('Login')),
+
+                  FilledButton(
+                    onPressed: _isLoading ? null : _onLogin,
+                    child: _isLoading
+                        ? const CircularProgressIndicator()
+                        : const Text('Login'),
+                  ),
+
                   const SizedBox(height: 8),
+
+                  TextButton(
+                    onPressed: () {
+                      Navigator.pushNamed(context, AppRoutes.register);
+                    },
+                    child: const Text('Belum punya akun? Daftar'),
+                  ),
+
                   TextButton(
                     onPressed: _backToGuest,
                     child: const Text('Kembali ke Guest Home'),

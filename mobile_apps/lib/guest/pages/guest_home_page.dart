@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 
 import '../../core/navigation/app_routes.dart';
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/news_image.dart';
 import '../data/dummy_news.dart';
@@ -20,12 +22,191 @@ class _GuestHomePageState extends State<GuestHomePage> {
   String _selectedCategory = allCategoryLabel;
   bool _featuredBookmarked = false;
 
+  bool _isLoading = true;
+  String? _errorMessage;
+
+  List<NewsItem> _articles = [];
+  List<String> _categories = [];
+
   bool get _isAll => _selectedCategory == allCategoryLabel;
+
+  NewsItem? get _headline {
+    if (_articles.isEmpty) return null;
+
+    final breaking = _articles.where((item) => item.isBreaking);
+
+    return breaking.isNotEmpty ? breaking.first : _articles.first;
+  }
+
+  List<NewsItem> get _latestNews {
+    final headline = _headline;
+
+    return _articles.where((item) {
+      final isSelectedCategory =
+          _isAll || item.category == _selectedCategory;
+
+      final isNotHeadline = headline == null || item.id != headline.id;
+
+      return isSelectedCategory && isNotHeadline;
+    }).toList();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHomeData();
+  }
+
+  Future<void> _loadHomeData() async {
+    if (mounted) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
+
+    try {
+      final results = await Future.wait([
+        ApiService.getArticles(),
+        ApiService.getCategories(),
+      ]);
+
+      final articleData = results[0] as List<dynamic>;
+      final categoryData = results[1] as List<dynamic>;
+
+      final articles = articleData.map((data) {
+        final json = Map<String, dynamic>.from(data);
+
+        final title = (json['title'] ?? '').toString();
+        final content = (json['content'] ?? '').toString();
+
+        final category = (json['category'] ??
+                json['category_name'] ??
+                'Umum')
+            .toString();
+
+        final createdAt = (json['created_at'] ?? '').toString();
+
+        return NewsItem(
+          id: int.tryParse(json['id'].toString()) ?? 0,
+          title: title,
+          summary: _createSummary(content),
+          content: content,
+          category: category,
+          time: _formatRelativeTime(createdAt),
+          publishedAt: _formatPublishedDate(createdAt),
+          author: json['author']?.toString(),
+          imageUrl: json['image_url']?.toString(),
+          source: 'NewsHub',
+          isBreaking: json['is_breaking'] == true ||
+              json['is_breaking'] == 1 ||
+              json['is_breaking'] == '1',
+        );
+      }).toList();
+
+      final categories = categoryData
+          .map((data) {
+            if (data is Map) {
+              return (data['name'] ?? '').toString();
+            }
+            return data.toString();
+          })
+          .where((name) => name.isNotEmpty)
+          .toSet()
+          .toList();
+
+      if (!mounted) return;
+
+      setState(() {
+        _articles = articles;
+        _categories = categories;
+
+        if (!_isAll && !_categories.contains(_selectedCategory)) {
+          _selectedCategory = allCategoryLabel;
+        }
+
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.toString();
+      });
+    }
+  }
+
+  String _createSummary(String content) {
+    final cleanContent = content.trim();
+
+    if (cleanContent.length <= 120) {
+      return cleanContent;
+    }
+
+    return '${cleanContent.substring(0, 120).trim()}...';
+  }
+
+  String _formatPublishedDate(String date) {
+    if (date.isEmpty) return 'Tanggal tidak tersedia';
+
+    try {
+      final parsed = DateTime.parse(date);
+      const months = [
+        'Januari',
+        'Februari',
+        'Maret',
+        'April',
+        'Mei',
+        'Juni',
+        'Juli',
+        'Agustus',
+        'September',
+        'Oktober',
+        'November',
+        'Desember',
+      ];
+
+      return '${parsed.day} ${months[parsed.month - 1]} '
+          '${parsed.year}, ${parsed.hour.toString().padLeft(2, '0')}:'
+          '${parsed.minute.toString().padLeft(2, '0')}';
+    } catch (_) {
+      return date;
+    }
+  }
+
+  String _formatRelativeTime(String date) {
+    if (date.isEmpty) return 'Terbaru';
+
+    try {
+      final parsed = DateTime.parse(date);
+      final now = DateTime.now();
+      final difference = now.difference(parsed);
+
+      if (difference.isNegative) return 'Baru saja';
+      if (difference.inMinutes < 1) return 'Baru saja';
+      if (difference.inMinutes < 60) {
+        return '${difference.inMinutes} menit lalu';
+      }
+      if (difference.inHours < 24) {
+        return '${difference.inHours} jam lalu';
+      }
+      if (difference.inDays < 7) {
+        return '${difference.inDays} hari lalu';
+      }
+
+      return _formatPublishedDate(date);
+    } catch (_) {
+      return 'Terbaru';
+    }
+  }
 
   void _openDetail(NewsItem item) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => NewsDetailPage(item: item)),
+      MaterialPageRoute<void>(
+        builder: (_) => NewsDetailPage(item: item),
+      ),
     );
   }
 
@@ -59,10 +240,12 @@ class _GuestHomePageState extends State<GuestHomePage> {
 
   Widget _buildEditorialHome() {
     final theme = Theme.of(context);
-    final showHeadline = _isAll || dummyHeadline.category == _selectedCategory;
-    final latest = dummyLatestNews
-        .where((n) => _isAll || n.category == _selectedCategory)
-        .toList();
+    final headline = _headline;
+
+    final showHeadline = headline != null &&
+        (_isAll || headline.category == _selectedCategory);
+
+    final latest = _latestNews;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -72,7 +255,7 @@ class _GuestHomePageState extends State<GuestHomePage> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('NewsPortal'),
+            const Text('NewsHub'),
             const SizedBox(width: 4),
             Container(
               width: 5,
@@ -89,7 +272,8 @@ class _GuestHomePageState extends State<GuestHomePage> {
           Padding(
             padding: const EdgeInsets.only(right: 8),
             child: TextButton(
-              onPressed: () => Navigator.pushNamed(context, AppRoutes.login),
+              onPressed: () =>
+                  Navigator.pushNamed(context, AppRoutes.login),
               child: const Text('Login'),
             ),
           ),
@@ -103,73 +287,144 @@ class _GuestHomePageState extends State<GuestHomePage> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 720),
-            child: ListView(
-              padding: const EdgeInsets.only(bottom: 24),
-              children: [
-                if (showHeadline)
-                  ColoredBox(
-                    color: AppColors.surface,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-                      child: _FeaturedNewsHero(
-                        item: dummyHeadline,
-                        isBookmarked: _featuredBookmarked,
-                        onTap: () => _openDetail(dummyHeadline),
-                        onToggleBookmark: () => setState(
-                          () => _featuredBookmarked = !_featuredBookmarked,
-                        ),
-                      ),
-                    ),
-                  ),
-                _CategoryTabBar(
-                  categories: const [allCategoryLabel, ...dummyCategories],
-                  selectedCategory: _selectedCategory,
-                  onSelect: (category) =>
-                      setState(() => _selectedCategory = category),
-                ),
-                const SizedBox(height: 8),
-                ColoredBox(
-                  color: AppColors.surface,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (latest.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 28,
-                          ),
-                          child: Text(
-                            showHeadline
-                                ? 'Belum ada berita terbaru lainnya di kategori ini.'
-                                : 'Belum ada berita pada kategori $_selectedCategory.',
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textSecondary,
-                            ),
-                          ),
-                        )
-                      else
-                        for (int i = 0; i < latest.length; i++) ...[
-                          NewsFeedItem(
-                            item: latest[i],
-                            onTap: () => _openDetail(latest[i]),
-                          ),
-                          if (i < latest.length - 1)
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 16),
-                              child: Divider(
-                                height: 1,
-                                color: AppColors.divider,
-                              ),
-                            ),
-                        ],
-                    ],
-                  ),
-                ),
-              ],
+            child: _buildHomeContent(
+              theme: theme,
+              headline: headline,
+              showHeadline: showHeadline,
+              latest: latest,
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildHomeContent({
+    required ThemeData theme,
+    required NewsItem? headline,
+    required bool showHeadline,
+    required List<NewsItem> latest,
+  }) {
+    if (_isLoading) {
+      return const Center(
+        child: CircularProgressIndicator(),
+      );
+    }
+
+    if (_errorMessage != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.cloud_off_outlined,
+                size: 44,
+                color: AppColors.textSecondary,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Berita belum dapat dimuat',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Periksa koneksi dan pastikan backend NewsHub sedang berjalan.',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _loadHomeData,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba Lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadHomeData,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: 24),
+        children: [
+          if (showHeadline && headline != null)
+            ColoredBox(
+              color: AppColors.surface,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: _FeaturedNewsHero(
+                  item: headline,
+                  isBookmarked: _featuredBookmarked,
+                  onTap: () => _openDetail(headline),
+                  onToggleBookmark: () {
+                    setState(() {
+                      _featuredBookmarked = !_featuredBookmarked;
+                    });
+                  },
+                ),
+              ),
+            ),
+          _CategoryTabBar(
+            categories: [
+              allCategoryLabel,
+              ..._categories,
+            ],
+            selectedCategory: _selectedCategory,
+            onSelect: (category) {
+              setState(() => _selectedCategory = category);
+            },
+          ),
+          const SizedBox(height: 8),
+          ColoredBox(
+            color: AppColors.surface,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (latest.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 28,
+                    ),
+                    child: Text(
+                      _articles.isEmpty
+                          ? 'Belum ada berita yang tersedia.'
+                          : showHeadline
+                              ? 'Belum ada berita terbaru lainnya di kategori ini.'
+                              : 'Belum ada berita pada kategori $_selectedCategory.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  )
+                else
+                  for (int i = 0; i < latest.length; i++) ...[
+                    NewsFeedItem(
+                      item: latest[i],
+                      onTap: () => _openDetail(latest[i]),
+                    ),
+                    if (i < latest.length - 1)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(horizontal: 16),
+                        child: Divider(
+                          height: 1,
+                          color: AppColors.divider,
+                        ),
+                      ),
+                  ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -374,7 +629,9 @@ class _CategoryTabItem extends StatelessWidget {
         decoration: BoxDecoration(
           border: Border(
             bottom: BorderSide(
-              color: isSelected ? AppColors.primaryNavy : Colors.transparent,
+              color: isSelected
+                  ? AppColors.primaryNavy
+                  : Colors.transparent,
               width: 2,
             ),
           ),
@@ -386,7 +643,8 @@ class _CategoryTabItem extends StatelessWidget {
                 ? AppColors.primaryNavy
                 : AppColors.textSecondary,
             fontSize: 13.5,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            fontWeight:
+                isSelected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),
@@ -488,7 +746,9 @@ class _BottomNavButton extends StatelessWidget {
             width: 24,
             height: 2,
             decoration: BoxDecoration(
-              color: isSelected ? AppColors.primaryNavy : Colors.transparent,
+              color: isSelected
+                  ? AppColors.primaryNavy
+                  : Colors.transparent,
               borderRadius: BorderRadius.circular(1),
             ),
           ),
@@ -502,7 +762,8 @@ class _BottomNavButton extends StatelessWidget {
             style: TextStyle(
               color: color,
               fontSize: 11,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              fontWeight:
+                  isSelected ? FontWeight.w700 : FontWeight.w500,
             ),
           ),
         ],
