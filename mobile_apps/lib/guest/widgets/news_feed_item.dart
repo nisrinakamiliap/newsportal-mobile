@@ -68,7 +68,7 @@ class NewsFeedItem extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    '${item.source}  •  ${item.time}',
+                    '${item.source}  •  ${item.time}  •  ${item.views}x dibaca',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(

@@ -11,6 +11,7 @@ class NewsItem {
     this.imageUrl,
     this.source = 'NewsPortal',
     this.isBreaking = false,
+    this.views = 0,
   });
 
   final int id;
@@ -21,19 +22,17 @@ class NewsItem {
 
   /// Waktu relatif untuk daftar, contoh: "1 jam lalu".
   final String time;
-
   /// Tanggal publikasi untuk halaman detail.
   final String publishedAt;
   final String? author;
-
   /// Jika null atau gagal dimuat, UI menampilkan placeholder gambar.
   final String? imageUrl;
-
   /// Nama media/sumber berita.
   final String source;
-
   /// Penanda berita utama (Breaking News).
   final bool isBreaking;
+  /// Jumlah pembaca atau tayangan berita.
+  final int views;
 }
 
 const String allCategoryLabel = 'Semua';
