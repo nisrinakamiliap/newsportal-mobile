@@ -1,5 +1,7 @@
+
 import 'package:flutter/material.dart';
 
+import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/section_title.dart';
 import '../data/dummy_news.dart';
@@ -9,7 +11,6 @@ import 'news_detail_page.dart';
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.onBack});
 
-  /// Callback ketika tombol kembali ditekan saat halaman berada di tab BottomNav.
   final VoidCallback? onBack;
 
   @override
@@ -18,12 +19,58 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   final TextEditingController _controller = TextEditingController();
+
   String _query = '';
+  List<NewsItem> _articles = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadArticles();
+  }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadArticles() async {
+    try {
+      final data = await ApiService.getArticles();
+
+      if (!mounted) return;
+
+      setState(() {
+        _articles = data.map<NewsItem>((item) {
+          final content = item['content']?.toString() ?? '';
+          final createdAt = item['created_at']?.toString() ?? '';
+
+          return NewsItem(
+            id: int.tryParse(item['id'].toString()) ?? 0,
+            title: item['title']?.toString() ?? '',
+            summary: content.length > 120
+                ? '${content.substring(0, 120)}...'
+                : content,
+            content: content,
+            category: item['category']?.toString() ?? '',
+            time: createdAt,
+            publishedAt: createdAt,
+            author: item['author']?.toString(),
+            imageUrl: item['image_url']?.toString(),
+            source: 'NewsHub',
+          );
+        }).toList();
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Gagal memuat berita dari server.'),
+        ),
+      );
+    }
   }
 
   void _handleBack() {
@@ -49,15 +96,20 @@ class _SearchPageState extends State<SearchPage> {
   void _openDetail(NewsItem item) {
     Navigator.push(
       context,
-      MaterialPageRoute<void>(builder: (_) => NewsDetailPage(item: item)),
+      MaterialPageRoute<void>(
+        builder: (_) => NewsDetailPage(item: item),
+      ),
     );
   }
 
   List<NewsItem> _filterNews(String rawQuery) {
     final q = rawQuery.trim().toLowerCase();
-    if (q.isEmpty) return const [];
-    return dummyAllNews.where((item) {
+
+    if (q.isEmpty) return [];
+
+    return _articles.where((item) {
       return item.title.toLowerCase().contains(q) ||
+          item.content.toLowerCase().contains(q) ||
           item.category.toLowerCase().contains(q);
     }).toList();
   }
@@ -68,7 +120,7 @@ class _SearchPageState extends State<SearchPage> {
     final trimmed = _query.trim();
     final hasQuery = trimmed.isNotEmpty;
     final results = _filterNews(trimmed);
-    final hotNews = dummyAllNews.take(5).toList();
+    final hotNews = _articles.take(5).toList();
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -119,7 +171,9 @@ class _SearchPageState extends State<SearchPage> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            for (final tag in dummyCategories)
+                            for (final tag in _articles
+                                .map((item) => item.category)
+                                .toSet())
                               _PopularTagItem(
                                 label: tag,
                                 isSelected:
@@ -317,6 +371,7 @@ class _SearchResultsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+
     return ColoredBox(
       color: AppColors.surface,
       child: Column(
