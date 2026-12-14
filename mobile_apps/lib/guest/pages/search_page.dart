@@ -59,6 +59,7 @@ class _SearchPageState extends State<SearchPage> {
             author: item['author']?.toString(),
             imageUrl: item['image_url']?.toString(),
             source: 'NewsHub',
+            views: int.tryParse((item['views'] ?? 0).toString()) ?? 0,
           );
         }).toList();
       });

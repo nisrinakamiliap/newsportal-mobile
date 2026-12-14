@@ -101,6 +101,7 @@ class _GuestHomePageState extends State<GuestHomePage> {
           isBreaking: json['is_breaking'] == true ||
               json['is_breaking'] == 1 ||
               json['is_breaking'] == '1',
+          views: int.tryParse((json['views'] ?? 0).toString()) ?? 0,     
         );
       }).toList();
 
