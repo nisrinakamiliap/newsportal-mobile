@@ -1,5 +1,6 @@
 
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 class ApiService {
@@ -98,8 +99,8 @@ class ApiService {
     );
 
     // Debug untuk melihat respons asli dari PHP
-    print('STATUS STATS: ${response.statusCode}');
-    print('RESPONSE STATS: ${response.body}');
+    debugPrint('STATUS STATS: ${response.statusCode}');
+    debugPrint('RESPONSE STATS: ${response.body}');
 
     dynamic result;
 

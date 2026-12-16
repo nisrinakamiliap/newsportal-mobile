@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 
 class AdminArticleFormPage extends StatefulWidget {
   final String token;
@@ -146,26 +147,10 @@ class _AdminArticleFormPageState extends State<AdminArticleFormPage> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.primaryNavy,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.newspaper_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
+            const NewsPortalMark(size: 23, inverted: true),
             const SizedBox(width: 10),
             Flexible(child: Text(isEditing ? 'Edit Berita' : 'Tambah Berita')),
           ],
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
         ),
       ),
       body: isLoading
@@ -217,7 +202,8 @@ class _AdminArticleFormPageState extends State<AdminArticleFormPage> {
                         ),
                         const SizedBox(height: 16),
                         DropdownButtonFormField<int>(
-                          value: selectedCategory,
+                          key: ValueKey<int?>(selectedCategory),
+                          initialValue: selectedCategory,
                           decoration: const InputDecoration(
                             labelText: 'Kategori',
                             prefixIcon: Icon(Icons.category_outlined),

@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/navigation/app_routes.dart';
 import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -99,7 +101,10 @@ class _LoginPageState extends State<LoginPage> {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('NewsPortal')),
+      backgroundColor: AppColors.surface,
+      appBar: AppBar(
+        title: const NewsPortalLogo(onRedHeader: true),
+      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
