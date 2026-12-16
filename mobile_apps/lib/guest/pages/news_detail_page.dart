@@ -33,6 +33,8 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
   String? _myReaction;
   int? _currentUserId;
   String? _currentUserRole;
+  int? _replyToCommentId;
+  String? _replyToUserName;
 
   final TextEditingController _commentController =
       TextEditingController();
@@ -135,10 +137,12 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     });
 
     try {
+      final isReply = _replyToCommentId != null;
       await ApiService.addComment(
         widget.token!,
         widget.item.id,
         comment,
+        parentId: _replyToCommentId,
       );
 
       if (!mounted) return;
@@ -146,12 +150,18 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       _commentController.clear();
 
       setState(() {
+        _replyToCommentId = null;
+        _replyToUserName = null;
         _loadComments();
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Komentar berhasil ditambahkan.'),
+        SnackBar(
+          content: Text(
+            isReply
+                ? 'Balasan berhasil dikirim.'
+                : 'Komentar berhasil ditambahkan.',
+          ),
         ),
       );
     } catch (e) {
@@ -679,12 +689,59 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
                 // Form komentar untuk Member, atau tombol masuk untuk Guest
                 if (_isMember) ...[
+                  if (_replyToCommentId != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryNavy.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.reply,
+                            size: 16,
+                            color: AppColors.primaryNavy,
+                          ),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Membalas ${_replyToUserName ?? 'Pengguna'}',
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.primaryNavy,
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () {
+                              setState(() {
+                                _replyToCommentId = null;
+                                _replyToUserName = null;
+                              });
+                            },
+                            child: const Icon(
+                              Icons.close,
+                              size: 18,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   TextField(
                     controller: _commentController,
                     maxLength: 1000,
                     maxLines: 3,
                     decoration: InputDecoration(
-                      hintText: 'Tulis komentar...',
+                      hintText: _replyToUserName != null
+                          ? 'Tulis balasan untuk $_replyToUserName...'
+                          : 'Tulis komentar...',
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),
@@ -702,7 +759,11 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                                 strokeWidth: 2,
                               ),
                             )
-                          : const Text('Kirim Komentar'),
+                          : Text(
+                              _replyToCommentId != null
+                                  ? 'Kirim Balasan'
+                                  : 'Kirim Komentar',
+                            ),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -718,7 +779,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                   const SizedBox(height: 12),
                 ],
 
-                // Daftar komentar
+                // Daftar komentar (berjenjang: komentar utama & balasannya)
                 FutureBuilder<List<dynamic>>(
                   future: _commentsFuture,
                   builder: (context, snapshot) {
@@ -742,82 +803,186 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                       return const Text('Belum ada komentar.');
                     }
 
-                    return Column(
-                      children: comments.map<Widget>((comment) {
-                        final commentId = int.tryParse(
-                          comment['id'].toString(),
-                        );
+                    final childrenMap = <int, List<Map<String, dynamic>>>{};
+                    final rootComments = <Map<String, dynamic>>[];
 
-                        final commentUserId = int.tryParse(
-                          comment['user_id'].toString(),
-                        );
+                    for (final raw in comments) {
+                      final map = Map<String, dynamic>.from(raw);
+                      final parentId = int.tryParse(
+                        (map['parent_id'] ?? '').toString(),
+                      );
+                      if (parentId == null || parentId <= 0) {
+                        rootComments.add(map);
+                      } else {
+                        childrenMap.putIfAbsent(parentId, () => []).add(map);
+                      }
+                    }
 
-                        final canDelete =
-                            commentId != null &&
-                            (comment['can_delete'] == true ||
-                                _isAdmin ||
-                                (_isMember &&
-                                    _currentUserId != null &&
-                                    commentUserId == _currentUserId));
+                    List<Widget> buildThread(
+                      Map<String, dynamic> comment,
+                      int depth,
+                    ) {
+                      final commentId = int.tryParse(
+                        comment['id'].toString(),
+                      );
+                      final commentUserId = int.tryParse(
+                        comment['user_id'].toString(),
+                      );
+                      final userName =
+                          (comment['name'] ?? 'Pengguna').toString();
+                      final replyToName =
+                          comment['reply_to_name']?.toString();
 
-                        return Container(
-                          width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.surfaceMuted,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const CircleAvatar(
-                                radius: 17,
-                                child: Icon(
-                                  Icons.person,
-                                  size: 19,
-                                ),
+                      final canDelete =
+                          commentId != null &&
+                          (comment['can_delete'] == true ||
+                              _isAdmin ||
+                              (_isMember &&
+                                  _currentUserId != null &&
+                                  commentUserId == _currentUserId));
+
+                      final leftIndent =
+                          depth == 0 ? 0.0 : (depth == 1 ? 26.0 : 48.0);
+
+                      final card = Container(
+                        width: double.infinity,
+                        margin: EdgeInsets.only(
+                          left: leftIndent,
+                          bottom: 10,
+                        ),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: AppColors.surfaceMuted,
+                          borderRadius: BorderRadius.circular(10),
+                          border: depth > 0
+                              ? Border(
+                                  left: BorderSide(
+                                    color: AppColors.primaryNavy
+                                        .withValues(alpha: 0.35),
+                                    width: 3,
+                                  ),
+                                )
+                              : null,
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CircleAvatar(
+                              radius: depth > 0 ? 14 : 17,
+                              child: Icon(
+                                Icons.person,
+                                size: depth > 0 ? 16 : 19,
                               ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      comment['name'] ?? 'Pengguna',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
-                                      ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    userName,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13,
                                     ),
-                                    const SizedBox(height: 5),
+                                  ),
+                                  if (replyToName != null &&
+                                      replyToName.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
                                     Text(
-                                      comment['comment'] ?? '',
+                                      'Membalas @$replyToName',
                                       style: const TextStyle(
-                                        fontSize: 14,
-                                        height: 1.5,
+                                        fontSize: 11.5,
+                                        color: AppColors.primaryNavy,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
-                                ),
-                              ),
-                              if (canDelete)
-                                IconButton(
-                                  tooltip: 'Hapus komentar',
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    color: Colors.red,
-                                    size: 20,
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    comment['comment'] ?? '',
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      height: 1.5,
+                                    ),
                                   ),
-                                  onPressed: () {
-                                    _deleteComment(commentId);
-                                  },
+                                  if (commentId != null && !_isAdmin) ...[
+                                    const SizedBox(height: 6),
+                                    InkWell(
+                                      onTap: () {
+                                        if (!_isMember) {
+                                          _promptLogin();
+                                          return;
+                                        }
+                                        setState(() {
+                                          _replyToCommentId = commentId;
+                                          _replyToUserName = userName;
+                                        });
+                                      },
+                                      child: const Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          vertical: 2,
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              Icons.reply,
+                                              size: 14,
+                                              color: AppColors.primaryNavy,
+                                            ),
+                                            SizedBox(width: 4),
+                                            Text(
+                                              'Balas',
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: AppColors.primaryNavy,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            if (canDelete)
+                              IconButton(
+                                tooltip: 'Hapus komentar',
+                                icon: const Icon(
+                                  Icons.delete_outline,
+                                  color: Colors.red,
+                                  size: 20,
                                 ),
-                            ],
-                          ),
-                        );
-                      }).toList(),
+                                onPressed: () {
+                                  _deleteComment(commentId);
+                                },
+                              ),
+                          ],
+                        ),
+                      );
+
+                      final replies = commentId != null
+                          ? (childrenMap[commentId] ?? [])
+                          : const <Map<String, dynamic>>[];
+
+                      return [
+                        card,
+                        for (final reply in replies)
+                          ...buildThread(reply, depth + 1),
+                      ];
+                    }
+
+                    final orderedRoots = rootComments.reversed.toList();
+
+                    return Column(
+                      children: [
+                        for (final root in orderedRoots)
+                          ...buildThread(root, 0),
+                      ],
                     );
                   },
                 ),

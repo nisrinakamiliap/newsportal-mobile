@@ -156,6 +156,21 @@ class ApiService {
     throw Exception(result['message'] ?? 'Login gagal');
   }
 
+  static Future<void> logout(String token) async {
+    final response = await http.post(
+      Uri.parse('$baseUrl?action=logout'),
+      headers: {
+        'Accept': 'application/json',
+        'X-Auth-Token': token,
+      },
+    );
+
+    if (response.statusCode != 200) {
+      final result = jsonDecode(response.body);
+      throw Exception(result['message'] ?? 'Logout gagal');
+    }
+  }
+
   static Future<void> register({
     required String name,
     required String email,
@@ -440,8 +455,9 @@ class ApiService {
   static Future<void> addComment(
     String token,
     int articleId,
-    String comment,
-  ) async {
+    String comment, {
+    int? parentId,
+  }) async {
     final response = await http.post(
       Uri.parse('$baseUrl?action=comments&id=$articleId'),
       headers: {
@@ -449,7 +465,10 @@ class ApiService {
         'Accept': 'application/json',
         'X-Auth-Token': token,
       },
-      body: jsonEncode({'comment': comment}),
+      body: jsonEncode({
+        'comment': comment,
+        if (parentId != null) 'parent_id': parentId,
+      }),
     );
 
     final result = jsonDecode(response.body);
@@ -536,8 +555,37 @@ class ApiService {
     required String token,
     required int commentId,
   }) async {
+    await deleteComment(token: token, commentId: commentId);
+  }
+
+  // ==============================
+  // KELOLA MEMBER ADMIN
+  // ==============================
+
+  static Future<List<dynamic>> getMembers(String token) async {
+    final response = await http.get(
+      Uri.parse('$baseUrl?action=members'),
+      headers: {
+        'Accept': 'application/json',
+        'X-Auth-Token': token,
+      },
+    );
+
+    final result = jsonDecode(response.body);
+
+    if (response.statusCode == 200) {
+      return result['data'] ?? [];
+    }
+
+    throw Exception(result['message'] ?? 'Gagal mengambil daftar member');
+  }
+
+  static Future<void> deleteMember({
+    required String token,
+    required int memberId,
+  }) async {
     final response = await http.delete(
-      Uri.parse('$baseUrl?action=moderation&id=$commentId'),
+      Uri.parse('$baseUrl?action=members&id=$memberId'),
       headers: {
         'Accept': 'application/json',
         'X-Auth-Token': token,
@@ -547,7 +595,7 @@ class ApiService {
     final result = jsonDecode(response.body);
 
     if (response.statusCode != 200) {
-      throw Exception(result['message'] ?? 'Gagal menghapus komentar');
+      throw Exception(result['message'] ?? 'Gagal menghapus member');
     }
   }
 }

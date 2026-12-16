@@ -1,187 +1,39 @@
-
 <?php
-
-// ======================================
-// API KOMENTAR
-// ======================================
-
-// GET: Melihat komentar berdasarkan ID berita
-if ($action === 'comments' && $method === 'GET') {
-
-    article($db, $id);
-    $viewer = currentUser($db, true);
-
-    $data = query(
-        $db,
-        'SELECT
-            m.id,
-            m.user_id,
-            m.article_id,
-            m.comment,
-            m.created_at,
-            u.name
-         FROM comments m
-         JOIN users u ON u.id = m.user_id
-         WHERE m.article_id = ?
-         ORDER BY m.id DESC',
-        [$id]
-    )->fetchAll();
-
-    foreach ($data as &$comment) {
-        $comment['can_delete'] = false;
-
-        if ($viewer !== null) {
-            $comment['can_delete'] =
-                $viewer['role'] === 'admin' ||
-                (
-                    $viewer['role'] === 'member' &&
-                    (int)$comment['user_id'] === (int)$viewer['id']
-                );
+if($action==='comments') {
+    if($method==='GET') {
+        article($db,$id);
+        $sql='SELECT m.*,u.name,p.name AS reply_to_name FROM comments m JOIN users u ON m.user_id=u.id LEFT JOIN comments pm ON pm.id=m.parent_id LEFT JOIN users p ON p.id=pm.user_id WHERE m.article_id=? ORDER BY m.id ASC';
+        reply(200,['data'=>query($db,$sql,[$id])->fetchAll()]);
+    }
+    if($method==='POST') {
+        $u=requireRole($db,'member'); article($db,$id); $b=input(); $text=field($b,'comment');
+        $parentId=isset($b['parent_id']) && (int)$b['parent_id']>0 ? (int)$b['parent_id'] : null;
+        if(mb_strlen($text)<1 || mb_strlen($text)>1000) reply(422,['message'=>'Komentar 1–1000 karakter']);
+        if($parentId!==null && !query($db,'SELECT id FROM comments WHERE id=? AND article_id=?',[$parentId,$id])->fetch()) {
+            reply(404,['message'=>'Komentar yang dibalas tidak ditemukan']);
         }
+        query($db,'INSERT INTO comments(user_id,article_id,parent_id,comment) VALUES(?,?,?,?)',[$u['id'],$id,$parentId,$text]);
+        reply(201,['message'=>$parentId!==null?'Balasan dikirim':'Komentar dikirim']);
     }
-
-    unset($comment);
-
-    reply(200, ['data' => $data]);
+    if($method==='DELETE') {
+        // ID di sini adalah ID komentar, bukan ID artikel.
+        $u=currentUser($db); $m=query($db,'SELECT user_id FROM comments WHERE id=?',[$id])->fetch();
+        if(!$m) reply(404,['message'=>'Komentar tidak ditemukan']);
+        if($u['role']!=='admin' && (int)$u['id']!==(int)$m['user_id']) reply(403,['message'=>'Bukan komentar Anda']);
+        query($db,'DELETE FROM comments WHERE id=?',[$id]); reply(200,['message'=>'Komentar dihapus']);
+    }
 }
-
-
-// ======================================
-// API REACTIONS
-// ======================================
-
-if ($action === 'reactions' && $method === 'PUT') {
-
-    $user = requireRole($db, 'member');
-
-    if ($id < 1) {
-        reply(422, ['message' => 'ID berita wajib diisi']);
-    }
-
-    article($db, $id);
-
-    $body = input();
-    $reaction = field($body, 'reaction_type');
-
-    if (!in_array($reaction, ['like', 'dislike', 'none'], true)) {
-        reply(422, ['message' => 'Jenis reaksi tidak valid']);
-    }
-
-    if ($reaction === 'none') {
-        query(
-            $db,
-            'DELETE FROM reactions
-             WHERE user_id = ? AND article_id = ?',
-            [$user['id'], $id]
-        );
-
-        reply(200, ['message' => 'Reaksi berhasil dibatalkan']);
-    }
-
-    $existing = query(
-        $db,
-        'SELECT user_id FROM reactions
-         WHERE user_id = ? AND article_id = ?',
-        [$user['id'], $id]
-    )->fetch();
-
-    if ($existing) {
-        query(
-            $db,
-            'UPDATE reactions
-             SET reaction_type = ?
-             WHERE user_id = ? AND article_id = ?',
-            [$reaction, $user['id'], $id]
-        );
-    } else {
-        query(
-            $db,
-            'INSERT INTO reactions
-             (user_id, article_id, reaction_type)
-             VALUES (?, ?, ?)',
-            [$user['id'], $id, $reaction]
-        );
-    }
-
-    reply(200, [
-        'message' => 'Reaksi berhasil disimpan',
-        'data' => ['my_reaction' => $reaction]
-    ]);
+if($action==='reactions' && $method==='PUT') {
+    $u=requireRole($db,'member'); article($db,$id); $type=field(input(),'reaction_type');
+    if(!in_array($type,['like','dislike','none'],true)) reply(422,['message'=>'Reaksi tidak valid']);
+    if($type==='none') query($db,'DELETE FROM reactions WHERE user_id=? AND article_id=?',[$u['id'],$id]);
+    else query($db,'INSERT INTO reactions(user_id,article_id,reaction_type) VALUES(?,?,?) ON DUPLICATE KEY UPDATE reaction_type=?',[$u['id'],$id,$type,$type]);
+    reply(200,['message'=>'Reaksi diperbarui']);
 }
-
-
-// ======================================
-// API BOOKMARK
-// ======================================
-
-// GET: Menampilkan daftar bookmark Member
-if ($action === 'bookmarks' && $method === 'GET') {
-
-    $user = requireRole($db, 'member');
-
-    $data = query(
-        $db,
-        articleSelect() . '
-        JOIN bookmarks b ON b.article_id = a.id
-        WHERE b.user_id = ?
-        ORDER BY a.id DESC',
-        [$user['id']]
-    )->fetchAll();
-
-    reply(200, ['data' => $data]);
-}
-
-
-// PUT: Menambahkan bookmark
-if ($action === 'bookmarks' && $method === 'PUT') {
-
-    $user = requireRole($db, 'member');
-
-    if ($id < 1) {
-        reply(422, ['message' => 'ID berita wajib diisi']);
-    }
-
-    article($db, $id);
-
-    $existing = query(
-        $db,
-        'SELECT user_id FROM bookmarks
-         WHERE user_id = ? AND article_id = ?',
-        [$user['id'], $id]
-    )->fetch();
-
-    if (!$existing) {
-        query(
-            $db,
-            'INSERT INTO bookmarks (user_id, article_id)
-             VALUES (?, ?)',
-            [$user['id'], $id]
-        );
-    }
-
-    reply(200, [
-        'message' => 'Berita berhasil ditambahkan ke bookmark'
-    ]);
-}
-
-
-// DELETE: Menghapus bookmark
-if ($action === 'bookmarks' && $method === 'DELETE') {
-
-    $user = requireRole($db, 'member');
-
-    if ($id < 1) {
-        reply(422, ['message' => 'ID berita wajib diisi']);
-    }
-
-    query(
-        $db,
-        'DELETE FROM bookmarks
-         WHERE user_id = ? AND article_id = ?',
-        [$user['id'], $id]
-    );
-
-    reply(200, [
-        'message' => 'Bookmark berhasil dihapus'
-    ]);
+if($action==='bookmarks') {
+    $u=requireRole($db,'member');
+    if($method==='GET') reply(200,['data'=>query($db,articleSelect().' JOIN bookmarks b ON b.article_id=a.id WHERE b.user_id=? ORDER BY a.id DESC',[$u['id']])->fetchAll()]);
+    article($db,$id);
+    if($method==='PUT') {query($db,'INSERT IGNORE INTO bookmarks(user_id,article_id) VALUES(?,?)',[$u['id'],$id]); reply(200,['message'=>'Berita disimpan']);}
+    if($method==='DELETE') {query($db,'DELETE FROM bookmarks WHERE user_id=? AND article_id=?',[$u['id'],$id]); reply(200,['message'=>'Bookmark dihapus']);}
 }
