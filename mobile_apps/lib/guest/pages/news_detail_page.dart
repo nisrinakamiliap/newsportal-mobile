@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/navigation/app_routes.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/news_image.dart';
@@ -29,18 +30,27 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
   int _likeCount = 0;
   int _dislikeCount = 0;
+  int _views = 0;
   String? _myReaction;
+  int? _currentUserId;
+  String? _currentUserRole;
 
   final TextEditingController _commentController = TextEditingController();
 
   late Future<List<dynamic>> _commentsFuture;
   late Future<List<NewsItem>> _relatedFuture;
 
-  bool get _isMember => widget.token != null && widget.token!.isNotEmpty;
+  bool get _hasToken => widget.token != null && widget.token!.isNotEmpty;
+
+  bool get _isAdmin => _hasToken && _currentUserRole == 'admin';
+
+  bool get _isMember =>
+      _hasToken && (_currentUserRole == null || _currentUserRole == 'member');
 
   @override
   void initState() {
     super.initState();
+    _views = widget.item.views;
     _loadComments();
     _loadRelated();
     _loadArticleDetail();
@@ -74,6 +84,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
           author: item['author']?.toString(),
           imageUrl: item['image_url']?.toString(),
           source: 'NewsPortal',
+          views: int.tryParse((item['views'] ?? 0).toString()) ?? 0,
         );
       }).toList();
 
@@ -105,6 +116,13 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
   Future<void> _loadArticleDetail() async {
     try {
+      Map<String, dynamic>? profile;
+      if (_hasToken) {
+        try {
+          profile = await ApiService.getProfile(widget.token!);
+        } catch (_) {}
+      }
+
       final data = await ApiService.getArticleDetail(
         widget.item.id,
         token: widget.token,
@@ -113,8 +131,21 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       if (!mounted) return;
 
       setState(() {
-        _likeCount = int.tryParse(data['like_count'].toString()) ?? 0;
-        _dislikeCount = int.tryParse(data['dislike_count'].toString()) ?? 0;
+        if (profile != null) {
+          _currentUserId = int.tryParse(profile['id'].toString());
+          _currentUserRole = profile['role']?.toString();
+        }
+
+        _likeCount = int.tryParse(
+              (data['likes'] ?? data['like_count'] ?? 0).toString(),
+            ) ??
+            0;
+
+        _dislikeCount = int.tryParse(
+              (data['dislikes'] ?? data['dislike_count'] ?? 0).toString(),
+            ) ??
+            0;
+        _views = int.tryParse((data['views'] ?? _views).toString()) ?? _views;
         _myReaction = data['my_reaction']?.toString();
         if (_myReaction == 'null') {
           _myReaction = null;
@@ -152,7 +183,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
   Future<void> _toggleBookmark() async {
     if (!_isMember) {
-      setState(() => _bookmarked = !_bookmarked);
+      await _promptLogin();
       return;
     }
 
@@ -223,8 +254,63 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     }
   }
 
+  Future<void> _promptLogin() async {
+    if (_isAdmin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Interaksi hanya tersedia untuk member.'),
+        ),
+      );
+      return;
+    }
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Gabung dengan NewsHub'),
+        content: const Text(
+          'Masuk atau daftar untuk berinteraksi dengan berita.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Nanti'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Masuk / Daftar'),
+          ),
+        ],
+      ),
+    );
+
+    if (ok == true && mounted) {
+      Navigator.pushNamed(context, AppRoutes.login);
+    }
+  }
+
   Future<void> _deleteComment(int commentId) async {
-    if (!_isMember) return;
+    if (!_hasToken) return;
+
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus komentar?'),
+        content: const Text('Komentar Anda akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) return;
 
     try {
       await ApiService.deleteComment(
@@ -248,7 +334,11 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
   }
 
   Future<void> _setReaction(String reaction) async {
-    if (!_isMember || _isReacting) return;
+    if (!_isMember) {
+      await _promptLogin();
+      return;
+    }
+    if (_isReacting) return;
 
     final newReaction = _myReaction == reaction ? 'none' : reaction;
     setState(() => _isReacting = true);
@@ -369,7 +459,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
               label: 'Suka',
               count: _likeCount,
               selected: _myReaction == 'like',
-              onPressed: _isMember && !_isReacting
+              onPressed: !_isReacting
                   ? () => _setReaction('like')
                   : null,
             ),
@@ -381,7 +471,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
               label: 'Tidak Suka',
               count: _dislikeCount,
               selected: _myReaction == 'dislike',
-              onPressed: _isMember && !_isReacting
+              onPressed: !_isReacting
                   ? () => _setReaction('dislike')
                   : null,
             ),
@@ -528,6 +618,28 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                         color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
+                    ),
+                    const Text(
+                      '•',
+                      style: TextStyle(color: AppColors.textSecondary),
+                    ),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.visibility_outlined,
+                          size: 14,
+                          color: AppColors.textSecondary,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$_views dibaca',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -767,6 +879,16 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                     ),
                   ),
                   const SizedBox(height: 12),
+                ] else if (!_isAdmin) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: OutlinedButton.icon(
+                      onPressed: _promptLogin,
+                      icon: const Icon(Icons.login),
+                      label: const Text('Masuk untuk berkomentar'),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                 ],
                 FutureBuilder<List<dynamic>>(
                   future: _commentsFuture,
@@ -798,8 +920,16 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                         final commentId = int.tryParse(
                           comment['id'].toString(),
                         );
-                        final canDelete =
-                            comment['can_delete'] == true && commentId != null;
+                        final commentUserId = int.tryParse(
+                          comment['user_id'].toString(),
+                        );
+
+                        final canDelete = commentId != null &&
+                            (comment['can_delete'] == true ||
+                                _isAdmin ||
+                                (_isMember &&
+                                    _currentUserId != null &&
+                                    commentUserId == _currentUserId));
 
                         return Container(
                           width: double.infinity,

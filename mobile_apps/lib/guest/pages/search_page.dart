@@ -66,11 +66,12 @@ class _SearchPageState extends State<SearchPage> {
           author: item['author']?.toString(),
           imageUrl: item['image_url']?.toString(),
           source: 'NewsPortal',
+          views: int.tryParse((item['views'] ?? 0).toString()) ?? 0,
         );
       }).toList();
 
       setState(() {
-        if (mapped.isNotEmpty) _articles = mapped;
+        _articles = mapped.isEmpty ? dummyAllNews : mapped;
         _isRefreshing = false;
       });
     } catch (_) {

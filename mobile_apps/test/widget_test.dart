@@ -80,13 +80,16 @@ void main() {
     expect(find.text(item.publishedAt), findsOneWidget);
     expect(find.text(item.source), findsOneWidget);
     expect(find.text('Oleh ${item.author}'), findsOneWidget);
+    expect(find.text('${item.views} dibaca'), findsOneWidget);
     expect(find.byTooltip('Simpan berita'), findsOneWidget);
     expect(find.byTooltip('Bagikan berita'), findsOneWidget);
 
-    // Toggle bookmark di halaman detail.
+    // Tamu yang menekan Simpan berita diarahkan untuk masuk / daftar.
     await tester.tap(find.byTooltip('Simpan berita'));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+    expect(find.text('Masuk / Daftar'), findsOneWidget);
+    await tester.tap(find.text('Nanti'));
+    await tester.pumpAndSettle();
 
     final firstParagraph = item.content.split('\n\n').first.trim();
     await tester.scrollUntilVisible(

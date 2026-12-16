@@ -82,7 +82,8 @@ class NewsFeedItem extends StatelessWidget {
                   const SizedBox(height: 7),
                   Row(
                     children: [
-                      Flexible(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 110),
                         child: _buildHighlightedText(
                           text: item.category,
                           query: highlightQuery,
@@ -90,13 +91,15 @@ class NewsFeedItem extends StatelessWidget {
                           maxLines: 1,
                         ),
                       ),
-                      Text(
-                        '  •  ${item.time}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontSize: 11.5,
+                      Expanded(
+                        child: Text(
+                          '  •  ${item.time}  •  ${item.views}x dibaca',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: AppColors.textSecondary,
+                            fontSize: 11.5,
+                          ),
                         ),
                       ),
                     ],

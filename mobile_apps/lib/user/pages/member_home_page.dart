@@ -7,6 +7,7 @@ import '../../shared/widgets/news_image.dart';
 import '../../shared/widgets/news_portal_logo.dart';
 import '../../guest/data/dummy_news.dart';
 import '../../guest/pages/news_detail_page.dart';
+import 'member_bookmarks_page.dart';
 import 'member_profile_page.dart';
 
 class MemberHomePage extends StatefulWidget {
@@ -55,6 +56,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
         isBreaking: json['is_breaking'] == true ||
             json['is_breaking'] == 1 ||
             json['is_breaking'] == '1',
+        views: int.tryParse((json['views'] ?? 0).toString()) ?? 0,
       );
     }).toList();
   }
@@ -78,6 +80,20 @@ class _MemberHomePageState extends State<MemberHomePage> {
       appBar: AppBar(
         title: const NewsPortalLogo(badge: 'Member', onRedHeader: true),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.bookmarks_outlined),
+            tooltip: 'Tersimpan',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => MemberBookmarksPage(
+                    token: widget.token,
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.person_outline),
             tooltip: 'Profil',
