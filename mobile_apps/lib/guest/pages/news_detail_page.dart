@@ -38,6 +38,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       TextEditingController();
 
   late Future<List<dynamic>> _commentsFuture;
+  late Future<List<NewsItem>> _relatedFuture;
 
   bool get _hasToken =>
       widget.token != null && widget.token!.isNotEmpty;
@@ -52,7 +53,60 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     super.initState();
     _views = widget.item.views;
     _loadComments();
+    _loadRelated();
     _loadArticleDetail();
+  }
+
+  void _loadRelated() {
+    _relatedFuture = _fetchRelated();
+  }
+
+  Future<List<NewsItem>> _fetchRelated() async {
+    try {
+      final data = await ApiService.getArticles();
+      final articles = data.map<NewsItem>((item) {
+        final content = item['content']?.toString() ?? '';
+        final createdAt = item['created_at']?.toString() ?? '';
+        final categoryValue =
+            item['category'] ?? item['category_name'];
+        final category = categoryValue is Map
+            ? (categoryValue['name'] ?? '').toString()
+            : (categoryValue?.toString() ?? '');
+
+        return NewsItem(
+          id: int.tryParse(item['id'].toString()) ?? 0,
+          title: item['title']?.toString() ?? '',
+          summary: content.length > 120
+              ? '${content.substring(0, 120)}...'
+              : content,
+          content: content,
+          category: category,
+          time: createdAt,
+          publishedAt: createdAt,
+          author: item['author']?.toString(),
+          imageUrl: item['image_url']?.toString(),
+          source: 'NewsHub',
+        );
+      }).toList();
+
+      final related = articles
+          .where((item) =>
+              item.id != widget.item.id &&
+              item.category.toLowerCase() ==
+                  widget.item.category.toLowerCase())
+          .take(3)
+          .toList();
+
+      if (related.isNotEmpty) return related;
+    } catch (_) {}
+
+    return dummyAllNews
+        .where((item) =>
+            item.id != widget.item.id &&
+            item.category.toLowerCase() ==
+                widget.item.category.toLowerCase())
+        .take(3)
+        .toList();
   }
 
   void _loadComments() {
@@ -525,7 +579,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                 NewsImage(
                   imageUrl: item.imageUrl,
                   aspectRatio: 16 / 10,
-                  borderRadius: 12,
+                  borderRadius: 2,
                 ),
 
                 const SizedBox(height: 16),
@@ -652,6 +706,92 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                       ),
                     ),
                   ),
+
+                const SizedBox(height: 24),
+
+                const Text(
+                  'Berita Terkait',
+                  style: TextStyle(
+                    color: AppColors.textPrimary,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: -0.2,
+                  ),
+                ),
+                FutureBuilder<List<NewsItem>>(
+                  future: _relatedFuture,
+                  builder: (context, snapshot) {
+                    final related = snapshot.data ?? const <NewsItem>[];
+                    if (related.isEmpty) {
+                      return const SizedBox.shrink();
+                    }
+                    return Column(
+                      children: [
+                        for (int i = 0; i < related.length; i++) ...[
+                          InkWell(
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      NewsDetailPage(item: related[i]),
+                                ),
+                              );
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 3,
+                                    height: 42,
+                                    color: i == 0
+                                        ? AppColors.accentRed
+                                        : AppColors.primaryNavy,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          related[i].category,
+                                          style: const TextStyle(
+                                            color: AppColors.primaryNavy,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          related[i].title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: theme.textTheme.titleMedium
+                                              ?.copyWith(
+                                            fontSize: 14.5,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          if (i < related.length - 1)
+                            const Divider(
+                              height: 1,
+                              color: AppColors.divider,
+                            ),
+                        ],
+                      ],
+                    );
+                  },
+                ),
 
                 const SizedBox(height: 24),
 

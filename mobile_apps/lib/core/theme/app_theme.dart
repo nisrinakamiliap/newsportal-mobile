@@ -3,14 +3,15 @@ import 'package:flutter/material.dart';
 class AppColors {
   AppColors._();
 
-  static const Color background = Color(0xFFF7F7F8);
+  static const Color background = Color(0xFFFFFFFF);
   static const Color surface = Color(0xFFFFFFFF);
   static const Color primaryNavy = Color(0xFF172B4D);
-  static const Color accentRed = Color(0xFFE94350);
+  static const Color accentRed = Color(0xFFE53945);
+  static const Color primaryContainer = Color(0xFFE9EDF4);
   static const Color textPrimary = Color(0xFF17191D);
-  static const Color textSecondary = Color(0xFF777D87);
-  static const Color divider = Color(0xFFE8E9ED);
-  static const Color surfaceMuted = Color(0xFFF0F1F4);
+  static const Color textSecondary = Color(0xFF747B86);
+  static const Color divider = Color(0xFFE5E7EB);
+  static const Color surfaceMuted = Color(0xFFF5F6F8);
 }
 
 class AppTheme {
@@ -20,7 +21,7 @@ class AppTheme {
     const scheme = ColorScheme.light(
       primary: AppColors.primaryNavy,
       onPrimary: Colors.white,
-      primaryContainer: Color(0xFFE8ECF2),
+      primaryContainer: AppColors.primaryContainer,
       onPrimaryContainer: AppColors.primaryNavy,
       secondary: AppColors.accentRed,
       onSecondary: Colors.white,
@@ -143,13 +144,8 @@ class AppTheme {
           foregroundColor: Colors.white,
           minimumSize: const Size.fromHeight(46),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-          ),
-          textStyle: const TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       textButtonTheme: TextButtonThemeData(

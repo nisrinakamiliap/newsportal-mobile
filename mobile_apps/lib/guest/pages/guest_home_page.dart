@@ -119,8 +119,10 @@ class _GuestHomePageState extends State<GuestHomePage> {
       if (!mounted) return;
 
       setState(() {
-        _articles = articles;
-        _categories = categories;
+        _articles = articles.isEmpty ? dummyAllNews : articles;
+        _categories = categories.isEmpty
+            ? dummyCategories
+            : categories;
 
         if (!_isAll && !_categories.contains(_selectedCategory)) {
           _selectedCategory = allCategoryLabel;
@@ -132,8 +134,10 @@ class _GuestHomePageState extends State<GuestHomePage> {
       if (!mounted) return;
 
       setState(() {
+        _articles = dummyAllNews;
+        _categories = dummyCategories;
         _isLoading = false;
-        _errorMessage = e.toString();
+        _errorMessage = null;
       });
     }
   }
@@ -256,17 +260,7 @@ class _GuestHomePageState extends State<GuestHomePage> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('NewsHub'),
-            const SizedBox(width: 4),
-            Container(
-              width: 5,
-              height: 5,
-              margin: const EdgeInsets.only(top: 6),
-              decoration: const BoxDecoration(
-                color: AppColors.accentRed,
-                shape: BoxShape.circle,
-              ),
-            ),
+            const Text('NewsPortal'),
           ],
         ),
         actions: [
@@ -374,6 +368,8 @@ class _GuestHomePageState extends State<GuestHomePage> {
                 ),
               ),
             ),
+          if (showHeadline && headline != null)
+            _BreakingTicker(item: headline),
           _CategoryTabBar(
             categories: [
               allCategoryLabel,
@@ -390,6 +386,18 @@ class _GuestHomePageState extends State<GuestHomePage> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 14, 16, 4),
+                  child: Text(
+                    'Berita Terbaru',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.25,
+                    ),
+                  ),
+                ),
                 if (latest.isEmpty)
                   Padding(
                     padding: const EdgeInsets.symmetric(
@@ -448,120 +456,139 @@ class _FeaturedNewsHero extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: AspectRatio(
-        aspectRatio: 16 / 10,
-        child: Material(
-          color: AppColors.primaryNavy,
-          child: InkWell(
-            onTap: onTap,
-            child: Stack(
-              fit: StackFit.expand,
+    return Material(
+      color: AppColors.surface,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            NewsImage(
+              imageUrl: item.imageUrl,
+              aspectRatio: 16 / 9,
+              borderRadius: 2,
+            ),
+            const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                NewsImage(
-                  imageUrl: item.imageUrl,
-                  aspectRatio: 16 / 10,
-                  borderRadius: 0,
-                  darkFallback: true,
-                ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: [0.0, 0.45, 1.0],
-                      colors: [
-                        Color(0x380B1019),
-                        Color(0x660B1019),
-                        Color(0xE00B1019),
-                      ],
-                    ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Expanded(
+                  child: Row(
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          if (item.isBreaking)
-                            DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: AppColors.accentRed,
-                                borderRadius: BorderRadius.circular(4),
-                              ),
-                              child: const Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3.5,
-                                ),
-                                child: Text(
-                                  'Breaking News',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ),
-                            )
-                          else
-                            const SizedBox.shrink(),
-                          InkResponse(
-                            onTap: onToggleBookmark,
-                            radius: 18,
-                            child: Padding(
-                              padding: const EdgeInsets.all(4),
-                              child: Icon(
-                                isBookmarked
-                                    ? Icons.bookmark_rounded
-                                    : Icons.bookmark_border_rounded,
-                                color: Colors.white,
-                                size: 20,
-                              ),
-                            ),
+                      if (item.isBreaking) ...[
+                        Text(
+                          'Breaking News',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: AppColors.accentRed,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
                           ),
-                        ],
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            item.title,
-                            maxLines: 3,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                              height: 1.28,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '${item.category}  •  ${item.source}  •  ${item.time}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: const Color(0xFFDCE1EA),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
+                        ),
+                        const SizedBox(width: 8),
+                        const Text(
+                          '•',
+                          style: TextStyle(color: AppColors.textSecondary),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      Text(
+                        item.category,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: AppColors.primaryNavy,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
+                        ),
                       ),
                     ],
                   ),
                 ),
+                InkResponse(
+                  onTap: onToggleBookmark,
+                  radius: 18,
+                  child: Icon(
+                    isBookmarked
+                        ? Icons.bookmark_rounded
+                        : Icons.bookmark_border_rounded,
+                    color: AppColors.primaryNavy,
+                    size: 20,
+                  ),
+                ),
               ],
             ),
-          ),
+            const SizedBox(height: 5),
+            Text(
+              item.title,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+                height: 1.24,
+                letterSpacing: -0.35,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${item.source}  •  ${item.time}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+                fontSize: 12,
+              ),
+            ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+class _BreakingTicker extends StatelessWidget {
+  const _BreakingTicker({required this.item});
+
+  final NewsItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceMuted,
+        border: Border(
+          bottom: BorderSide(color: AppColors.divider),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            color: AppColors.accentRed,
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+            child: const Text(
+              'BREAKING',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.5,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              item.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
