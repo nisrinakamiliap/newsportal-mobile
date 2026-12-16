@@ -67,8 +67,9 @@ const NewsItem dummyHeadline = NewsItem(
   author: 'Redaksi NewsPortal',
   source: 'NewsPortal Nasional',
   isBreaking: true,
+  // Lanskap gedung pusat kota / layanan publik Jakarta
   imageUrl:
-      'https://images.unsplash.com/photo-1541872703-74c5e44368f9?auto=format&fit=crop&w=1000&q=80',
+      'https://images.unsplash.com/photo-1555899434-94d1368aa7af?auto=format&fit=crop&w=1000&q=80',
 );
 
 const List<NewsItem> dummyLatestNews = [
@@ -86,8 +87,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 17:15 WIB',
     author: 'Dewi Lestari',
     source: 'Jurnal Pasar',
+    // Layar pergerakan indeks bursa & valuta
     imageUrl:
-        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 3,
@@ -104,8 +106,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 16:00 WIB',
     author: 'Raka Pratama',
     source: 'Tekno Nusantara',
+    // Tim pengembang perangkat lunak & AI modern
     imageUrl:
-        'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 4,
@@ -121,8 +124,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 14:20 WIB',
     author: 'Bima Santoso',
     source: 'Arena Olahraga',
+    // Stadion pertandingan sepak bola malam hari
     imageUrl:
-        'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 5,
@@ -137,8 +141,9 @@ const List<NewsItem> dummyLatestNews = [
     time: '6 jam lalu',
     publishedAt: '9 Desember 2026, 13:00 WIB',
     source: 'Layar Budaya',
+    // Proyeksi bioskop & panggung pemutaran film
     imageUrl:
-        'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 6,
@@ -154,8 +159,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 11:10 WIB',
     author: 'dr. Anisa Rahma',
     source: 'Medika Harian',
+    // Istirahat & pola tidur sehat
     imageUrl:
-        'https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 7,
@@ -171,8 +177,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 10:00 WIB',
     author: 'Redaksi NewsPortal',
     source: 'NewsPortal Nasional',
+    // Ruang kelas & fasilitas sekolah/pendidikan
     imageUrl:
-        'https://images.unsplash.com/photo-1523050854058-8df90110c9f1?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1509062522246-3755977927d7?auto=format&fit=crop&w=700&q=80',
   ),
   NewsItem(
     id: 8,
@@ -188,8 +195,9 @@ const List<NewsItem> dummyLatestNews = [
     publishedAt: '9 Desember 2026, 09:00 WIB',
     author: 'Dewi Lestari',
     source: 'Jurnal Pasar',
+    // Produksi kriya & kerajinan tangan kreatif
     imageUrl:
-        'https://images.unsplash.com/photo-1556740758-90de374c12ad?auto=format&fit=crop&w=600&q=80',
+        'https://images.unsplash.com/photo-1452860606245-08befc0ff44b?auto=format&fit=crop&w=700&q=80',
   ),
 ];
 

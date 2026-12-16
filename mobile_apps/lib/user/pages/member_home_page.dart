@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/news_image.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 import '../../guest/data/dummy_news.dart';
 import '../../guest/pages/news_detail_page.dart';
 import 'member_profile_page.dart';
@@ -75,7 +76,7 @@ class _MemberHomePageState extends State<MemberHomePage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('NewsHub Member'),
+        title: const NewsPortalLogo(badge: 'Member', onRedHeader: true),
         actions: [
           IconButton(
             icon: const Icon(Icons.person_outline),

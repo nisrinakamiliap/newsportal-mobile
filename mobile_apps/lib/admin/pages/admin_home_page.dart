@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/navigation/app_routes.dart';
 import '../../core/services/api_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 import 'admin_articles_page.dart';
 import 'admin_categories_page.dart';
 
@@ -151,30 +152,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: AppColors.primaryNavy,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.newspaper_rounded,
-                color: Colors.white,
-                size: 20,
-              ),
-            ),
-            const SizedBox(width: 10),
-            const Text('Dashboard Admin'),
-          ],
-        ),
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(height: 1),
-        ),
+        title: const NewsPortalLogo(badge: 'Admin', onRedHeader: true),
         actions: [
           IconButton(
             onPressed: refreshStats,
@@ -192,33 +170,38 @@ class _AdminHomePageState extends State<AdminHomePage> {
           padding: const EdgeInsets.all(20),
           children: [
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    AppColors.primaryNavy,
-                    Color(0xFF3B82F6),
-                  ],
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
+                color: AppColors.primaryNavy,
+                borderRadius: BorderRadius.circular(12),
               ),
-              child: const Column(
+              child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
+                  Container(
+                    width: 24,
+                    height: 2.5,
+                    decoration: BoxDecoration(
+                      color: AppColors.accentRed,
+                      borderRadius: BorderRadius.circular(1),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  const Text(
                     'Selamat Datang, Admin!',
                     style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Berikut ringkasan data NewsHub saat ini.',
-                    style: TextStyle(color: Color(0xFFE0ECFF)),
+                  const SizedBox(height: 4),
+                  const Text(
+                    'Berikut ringkasan data NewsPortal saat ini.',
+                    style: TextStyle(
+                      color: Color(0xFFD0D5DD),
+                      fontSize: 13,
+                    ),
                   ),
                 ],
               ),

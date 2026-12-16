@@ -1,6 +1,8 @@
 
 import 'package:flutter/material.dart';
 import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 
 class RegisterPage extends StatefulWidget {
   const RegisterPage({super.key});
@@ -73,8 +75,9 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.surface,
       appBar: AppBar(
-        title: const Text('Registrasi Member'),
+        title: const NewsPortalLogo(badge: 'Daftar', onRedHeader: true),
       ),
       body: Center(
         child: SingleChildScrollView(

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 import 'admin_article_form_page.dart';
 
 class AdminArticlesPage extends StatefulWidget {
@@ -100,9 +102,16 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F8),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Manajemen Berita'),
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            NewsPortalMark(size: 22, inverted: true),
+            SizedBox(width: 9),
+            Flexible(child: Text('Manajemen Berita')),
+          ],
+        ),
         actions: [
           IconButton(
             onPressed: refreshArticles,
@@ -152,7 +161,7 @@ class _AdminArticlesPageState extends State<AdminArticlesPage> {
           return ListView.separated(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
             itemCount: articles.length,
-            separatorBuilder: (_, __) =>
+            separatorBuilder: (_, _) =>
                 const SizedBox(height: 10),
             itemBuilder: (context, index) {
               final article = Map<String, dynamic>.from(

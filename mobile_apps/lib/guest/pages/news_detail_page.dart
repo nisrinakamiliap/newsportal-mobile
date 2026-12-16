@@ -1,9 +1,10 @@
-
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../core/theme/app_theme.dart';
 import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/news_image.dart';
+import '../../shared/widgets/news_portal_logo.dart';
 import '../data/dummy_news.dart';
 
 class NewsDetailPage extends StatefulWidget {
@@ -30,14 +31,12 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
   int _dislikeCount = 0;
   String? _myReaction;
 
-  final TextEditingController _commentController =
-      TextEditingController();
+  final TextEditingController _commentController = TextEditingController();
 
   late Future<List<dynamic>> _commentsFuture;
   late Future<List<NewsItem>> _relatedFuture;
 
-  bool get _isMember =>
-      widget.token != null && widget.token!.isNotEmpty;
+  bool get _isMember => widget.token != null && widget.token!.isNotEmpty;
 
   @override
   void initState() {
@@ -57,8 +56,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       final articles = data.map<NewsItem>((item) {
         final content = item['content']?.toString() ?? '';
         final createdAt = item['created_at']?.toString() ?? '';
-        final categoryValue =
-            item['category'] ?? item['category_name'];
+        final categoryValue = item['category'] ?? item['category_name'];
         final category = categoryValue is Map
             ? (categoryValue['name'] ?? '').toString()
             : (categoryValue?.toString() ?? '');
@@ -75,7 +73,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
           publishedAt: createdAt,
           author: item['author']?.toString(),
           imageUrl: item['image_url']?.toString(),
-          source: 'NewsHub',
+          source: 'NewsPortal',
         );
       }).toList();
 
@@ -93,8 +91,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     return dummyAllNews
         .where((item) =>
             item.id != widget.item.id &&
-            item.category.toLowerCase() ==
-                widget.item.category.toLowerCase())
+            item.category.toLowerCase() == widget.item.category.toLowerCase())
         .take(3)
         .toList();
   }
@@ -103,7 +100,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     _commentsFuture = ApiService.getComments(
       widget.item.id,
       token: widget.token,
-    );
+    ).catchError((_) => <dynamic>[]);
   }
 
   Future<void> _loadArticleDetail() async {
@@ -116,38 +113,21 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       if (!mounted) return;
 
       setState(() {
-        _likeCount = int.tryParse(
-              data['like_count'].toString(),
-            ) ??
-            0;
-
-        _dislikeCount = int.tryParse(
-              data['dislike_count'].toString(),
-            ) ??
-            0;
-
+        _likeCount = int.tryParse(data['like_count'].toString()) ?? 0;
+        _dislikeCount = int.tryParse(data['dislike_count'].toString()) ?? 0;
         _myReaction = data['my_reaction']?.toString();
-
         if (_myReaction == 'null') {
           _myReaction = null;
         }
-
         _bookmarked = data['bookmarked'] == true ||
             data['bookmarked'].toString() == '1';
         _isLoadingDetail = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
-
       setState(() {
         _isLoadingDetail = false;
       });
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal memuat detail interaksi: $e'),
-        ),
-      );
     }
   }
 
@@ -157,14 +137,64 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     super.dispose();
   }
 
+  Future<void> _shareArticle() async {
+    final shareText = '${widget.item.title} — ${widget.item.source}\n'
+        '${widget.item.summary}';
+    await Clipboard.setData(ClipboardData(text: shareText));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Ringkasan berita disalin ke papan klip.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _toggleBookmark() async {
+    if (!_isMember) {
+      setState(() => _bookmarked = !_bookmarked);
+      return;
+    }
+
+    try {
+      if (_bookmarked) {
+        await ApiService.removeBookmark(
+          token: widget.token!,
+          articleId: widget.item.id,
+        );
+      } else {
+        await ApiService.addBookmark(
+          token: widget.token!,
+          articleId: widget.item.id,
+        );
+      }
+
+      if (!mounted) return;
+
+      setState(() => _bookmarked = !_bookmarked);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            _bookmarked
+                ? 'Berita berhasil disimpan.'
+                : 'Berita dihapus dari bookmark.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengubah bookmark: $e')),
+      );
+    }
+  }
+
   Future<void> _sendComment() async {
     final comment = _commentController.text.trim();
-
     if (comment.isEmpty || !_isMember) return;
 
-    setState(() {
-      _isSending = true;
-    });
+    setState(() => _isSending = true);
 
     try {
       await ApiService.addComment(
@@ -176,29 +206,19 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       if (!mounted) return;
 
       _commentController.clear();
-
-      setState(() {
-        _loadComments();
-      });
+      setState(_loadComments);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Komentar berhasil ditambahkan.'),
-        ),
+        const SnackBar(content: Text('Komentar berhasil ditambahkan.')),
       );
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menambahkan komentar: $e'),
-        ),
+        SnackBar(content: Text('Gagal menambahkan komentar: $e')),
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isSending = false;
-        });
+        setState(() => _isSending = false);
       }
     }
   }
@@ -214,39 +234,24 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
 
       if (!mounted) return;
 
-      setState(() {
-        _loadComments();
-      });
+      setState(_loadComments);
 
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Komentar berhasil dihapus.'),
-        ),
+        const SnackBar(content: Text('Komentar berhasil dihapus.')),
       );
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menghapus komentar: $e'),
-        ),
+        SnackBar(content: Text('Gagal menghapus komentar: $e')),
       );
     }
   }
 
-  // ======================================
-  // LIKE DAN DISLIKE
-  // ======================================
-
   Future<void> _setReaction(String reaction) async {
     if (!_isMember || _isReacting) return;
 
-    final newReaction =
-        _myReaction == reaction ? 'none' : reaction;
-
-    setState(() {
-      _isReacting = true;
-    });
+    final newReaction = _myReaction == reaction ? 'none' : reaction;
+    setState(() => _isReacting = true);
 
     try {
       await ApiService.setReaction(
@@ -276,19 +281,39 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
       });
     } catch (e) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan reaksi: $e'),
-        ),
+        SnackBar(content: Text('Gagal menyimpan reaksi: $e')),
       );
     } finally {
       if (mounted) {
-        setState(() {
-          _isReacting = false;
-        });
+        setState(() => _isReacting = false);
       }
     }
+  }
+
+  Widget _buildSectionSubheading(String title) {
+    return Row(
+      children: [
+        Container(
+          width: 4,
+          height: 17,
+          decoration: BoxDecoration(
+            color: AppColors.primaryRed,
+            borderRadius: BorderRadius.circular(1.5),
+          ),
+        ),
+        const SizedBox(width: 9),
+        Text(
+          title,
+          style: const TextStyle(
+            color: AppColors.textPrimary,
+            fontSize: 17.5,
+            fontWeight: FontWeight.w900,
+            letterSpacing: -0.3,
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _buildReactionButton({
@@ -303,33 +328,26 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
         onPressed: onPressed,
         icon: Icon(
           icon,
-          size: 19,
-          color: selected
-              ? AppColors.primaryNavy
-              : AppColors.textSecondary,
+          size: 18,
+          color: selected ? AppColors.primaryRed : AppColors.textSecondary,
         ),
         label: Text(
-          '$label $count',
+          '$label ($count)',
           style: TextStyle(
-            color: selected
-                ? AppColors.primaryNavy
-                : AppColors.textSecondary,
-            fontWeight:
-                selected ? FontWeight.w700 : FontWeight.w500,
+            color: selected ? AppColors.primaryRed : AppColors.textSecondary,
+            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontSize: 13,
           ),
         ),
         style: OutlinedButton.styleFrom(
-          backgroundColor: selected
-              ? AppColors.primaryNavy.withOpacity(0.08)
-              : Colors.transparent,
+          backgroundColor:
+              selected ? AppColors.accentRedSoft : Colors.transparent,
           side: BorderSide(
-            color: selected
-                ? AppColors.primaryNavy
-                : AppColors.divider,
+            color: selected ? AppColors.primaryRed : AppColors.border,
           ),
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 11),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(8),
           ),
         ),
       ),
@@ -340,14 +358,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Bagaimana menurutmu tentang berita ini?',
-          style: TextStyle(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
-            color: AppColors.textPrimary,
-          ),
-        ),
+        _buildSectionSubheading('Tanggapan Pembaca'),
         const SizedBox(height: 12),
         Row(
           children: [
@@ -355,7 +366,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
               icon: _myReaction == 'like'
                   ? Icons.thumb_up
                   : Icons.thumb_up_outlined,
-              label: 'Like',
+              label: 'Suka',
               count: _likeCount,
               selected: _myReaction == 'like',
               onPressed: _isMember && !_isReacting
@@ -367,7 +378,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
               icon: _myReaction == 'dislike'
                   ? Icons.thumb_down
                   : Icons.thumb_down_outlined,
-              label: 'Dislike',
+              label: 'Tidak Suka',
               count: _dislikeCount,
               selected: _myReaction == 'dislike',
               onPressed: _isMember && !_isReacting
@@ -379,13 +390,13 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
         if (_isReacting)
           const Padding(
             padding: EdgeInsets.only(top: 10),
-            child: LinearProgressIndicator(),
+            child: LinearProgressIndicator(color: AppColors.primaryRed),
           ),
         if (!_isMember)
           const Padding(
             padding: EdgeInsets.only(top: 8),
             child: Text(
-              'Login sebagai Member untuk memberikan reaksi.',
+              'Masuk sebagai Member untuk memberikan tanggapan atau komentar.',
               style: TextStyle(
                 fontSize: 12,
                 color: AppColors.textSecondary,
@@ -400,236 +411,248 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
   Widget build(BuildContext context) {
     final item = widget.item;
     final theme = Theme.of(context);
-
     final author = item.author?.trim();
     final hasAuthor = author != null && author.isNotEmpty;
-
     final paragraphs = item.content
         .split('\n\n')
         .map((p) => p.trim())
         .where((p) => p.isNotEmpty)
         .toList();
-
     final sourceInitial = item.source.trim().isNotEmpty
         ? item.source.trim()[0].toUpperCase()
         : 'N';
 
     return Scaffold(
-      backgroundColor: AppColors.surface,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.primaryRed,
         leading: BackButton(
-          color: AppColors.textPrimary,
+          color: Colors.white,
           onPressed: () => Navigator.maybePop(context),
+        ),
+        titleSpacing: 0,
+        title: const NewsPortalLogo(
+          fontSize: 18.5,
+          iconSize: 22,
+          onRedHeader: true,
         ),
         actions: [
           IconButton(
-            tooltip: 'Bookmark',
-            onPressed: !_isMember
-                ? null
-                : () async {
-                    try {
-                      if (_bookmarked) {
-                        await ApiService.removeBookmark(
-                          token: widget.token!,
-                          articleId: item.id,
-                        );
-                      } else {
-                        await ApiService.addBookmark(
-                          token: widget.token!,
-                          articleId: item.id,
-                        );
-                      }
-
-                      if (!mounted) return;
-
-                      setState(() {
-                        _bookmarked = !_bookmarked;
-                      });
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            _bookmarked
-                                ? 'Berita berhasil disimpan.'
-                                : 'Berita dihapus dari bookmark.',
-                          ),
-                        ),
-                      );
-                    } catch (e) {
-                      if (!mounted) return;
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('Gagal mengubah bookmark: $e'),
-                        ),
-                      );
-                    }
-                  },
+            tooltip: 'Simpan berita',
+            onPressed: _toggleBookmark,
             icon: Icon(
               _bookmarked
                   ? Icons.bookmark_rounded
                   : Icons.bookmark_border_rounded,
-              color: _bookmarked
-                  ? AppColors.primaryNavy
-                  : AppColors.textPrimary,
+              color: Colors.white,
               size: 22,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Bagikan berita',
+            onPressed: _shareArticle,
+            icon: const Icon(
+              Icons.share_outlined,
+              color: Colors.white,
+              size: 20,
             ),
           ),
           const SizedBox(width: 4),
         ],
-        bottom: const PreferredSize(
-          preferredSize: Size.fromHeight(1),
-          child: Divider(
-            height: 1,
-            color: AppColors.divider,
-          ),
-        ),
       ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+              padding: const EdgeInsets.only(bottom: 36),
               children: [
                 NewsImage(
                   imageUrl: item.imageUrl,
+                  category: item.category,
                   aspectRatio: 16 / 10,
-                  borderRadius: 2,
+                  borderRadius: 0,
                 ),
-
-                const SizedBox(height: 16),
-
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                 Wrap(
                   spacing: 8,
-                  runSpacing: 4,
+                  runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    if (item.isBreaking) ...[
-                      Text(
-                        'Breaking News',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: AppColors.accentRed,
-                          fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.primaryRed,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        item.category,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.3,
                         ),
                       ),
-                      const Text('•'),
-                    ],
-                    Text(
-                      item.category,
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: AppColors.primaryNavy,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12.5,
-                      ),
                     ),
-                    const Text('•'),
+                    if (item.isBreaking)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.dark,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: const Text(
+                          'BREAKING',
+                          style: TextStyle(
+                            color: AppColors.accentYellow,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                      ),
                     Text(
                       item.publishedAt,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: AppColors.textSecondary,
-                        fontSize: 12.5,
+                        fontSize: 12,
                       ),
                     ),
                   ],
                 ),
-
-                const SizedBox(height: 10),
-
+                const SizedBox(height: 12),
                 Text(
                   item.title,
-                  style: theme.textTheme.headlineSmall?.copyWith(
-                    color: AppColors.textPrimary,
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    height: 1.3,
+                  style: AppTheme.boldHeadline(
+                    fontSize: 23.5,
+                    height: 1.22,
+                    letterSpacing: -0.45,
                   ),
                 ),
-
-                const SizedBox(height: 14),
-
-                Row(
-                  children: [
-                    Container(
-                      width: 30,
-                      height: 30,
-                      alignment: Alignment.center,
-                      decoration: const BoxDecoration(
-                        color: AppColors.surfaceMuted,
-                        shape: BoxShape.circle,
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceMuted,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: const BoxDecoration(
+                          color: AppColors.dark,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          sourceInitial,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              item.source,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: AppColors.textPrimary,
+                              ),
+                            ),
+                            if (hasAuthor)
+                              Text(
+                                'Oleh $author',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 20),
+                if (paragraphs.isNotEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      bottom: paragraphs.length > 1 ? 18 : 0,
+                    ),
+                    child: Text(
+                      paragraphs.first,
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textPrimary,
+                        fontSize: 16,
+                        height: 1.74,
+                      ),
+                    ),
+                  ),
+                if (paragraphs.length > 1) ...[
+                  const Text(
+                    'Laporan Selengkapnya',
+                    style: TextStyle(
+                      color: AppColors.textPrimary,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -0.2,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  for (int i = 1; i < paragraphs.length; i++)
+                    Padding(
+                      padding: EdgeInsets.only(
+                        bottom: i == paragraphs.length - 1 ? 0 : 16,
                       ),
                       child: Text(
-                        sourceInitial,
-                        style: const TextStyle(
-                          color: AppColors.primaryNavy,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                        paragraphs[i],
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          color: AppColors.textPrimary,
+                          fontSize: 16,
+                          height: 1.74,
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.source,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 13,
-                              color: AppColors.textPrimary,
-                            ),
-                          ),
-                          if (hasAuthor)
-                            Text(
-                              'Oleh $author',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: AppColors.textSecondary,
-                                fontSize: 12,
-                              ),
-                            ),
-                        ],
-                      ),
+                ],
+                const SizedBox(height: 28),
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 20),
+                if (_isLoadingDetail)
+                  const Center(
+                    child: CircularProgressIndicator(
+                      color: AppColors.primaryRed,
                     ),
-                  ],
-                ),
-
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 18),
-                  child: Divider(
-                    height: 1,
-                    color: AppColors.divider,
-                  ),
-                ),
-
-                // Isi berita
-                for (int i = 0; i < paragraphs.length; i++)
-                  Padding(
-                    padding: EdgeInsets.only(
-                      bottom: i == paragraphs.length - 1 ? 0 : 16,
-                    ),
-                    child: Text(
-                      paragraphs[i],
-                      style: theme.textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontSize: 15.5,
-                        height: 1.7,
-                      ),
-                    ),
-                  ),
-
+                  )
+                else
+                  _buildReactions(),
                 const SizedBox(height: 24),
-
-                const Text(
-                  'Berita Terkait',
-                  style: TextStyle(
-                    color: AppColors.textPrimary,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -0.2,
-                  ),
-                ),
                 FutureBuilder<List<NewsItem>>(
                   future: _relatedFuture,
                   builder: (context, snapshot) {
@@ -638,45 +661,53 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                       return const SizedBox.shrink();
                     }
                     return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        const Divider(height: 1, color: AppColors.border),
+                        const SizedBox(height: 18),
+                        _buildSectionSubheading('Berita Terkait'),
+                        const SizedBox(height: 10),
                         for (int i = 0; i < related.length; i++) ...[
                           InkWell(
                             onTap: () {
                               Navigator.push(
                                 context,
                                 MaterialPageRoute<void>(
-                                  builder: (_) =>
-                                      NewsDetailPage(item: related[i]),
+                                  builder: (_) => NewsDetailPage(
+                                    item: related[i],
+                                    token: widget.token,
+                                  ),
                                 ),
                               );
                             },
                             child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              padding: const EdgeInsets.symmetric(vertical: 11),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Container(
-                                    width: 3,
-                                    height: 42,
-                                    color: i == 0
-                                        ? AppColors.accentRed
-                                        : AppColors.primaryNavy,
+                                  NewsImage(
+                                    imageUrl: related[i].imageUrl,
+                                    category: related[i].category,
+                                    width: 82,
+                                    height: 62,
+                                    borderRadius: 6,
                                   ),
-                                  const SizedBox(width: 10),
+                                  const SizedBox(width: 12),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
                                         Text(
-                                          related[i].category,
+                                          related[i].category.toUpperCase(),
                                           style: const TextStyle(
-                                            color: AppColors.primaryNavy,
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w700,
+                                            color: AppColors.primaryRed,
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.3,
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
+                                        const SizedBox(height: 4),
                                         Text(
                                           related[i].title,
                                           maxLines: 2,
@@ -684,7 +715,7 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                                           style: theme.textTheme.titleMedium
                                               ?.copyWith(
                                             fontSize: 14.5,
-                                            fontWeight: FontWeight.w700,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
                                       ],
@@ -695,93 +726,71 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                             ),
                           ),
                           if (i < related.length - 1)
-                            const Divider(
-                              height: 1,
-                              color: AppColors.divider,
-                            ),
+                            const Divider(height: 1, color: AppColors.border),
                         ],
+                        const SizedBox(height: 12),
                       ],
                     );
                   },
                 ),
-
-                const SizedBox(height: 24),
-
-                // Bagian Like dan Dislike
-                if (_isLoadingDetail)
-                  const Center(
-                    child: CircularProgressIndicator(),
-                  )
-                else
-                  _buildReactions(),
-
-                const SizedBox(height: 28),
-
-                // Bagian komentar
-                const Text(
-                  'Komentar',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary,
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                // Form komentar hanya untuk Member
+                const Divider(height: 1, color: AppColors.border),
+                const SizedBox(height: 18),
+                _buildSectionSubheading('Komentar'),
+                const SizedBox(height: 12),
                 if (_isMember) ...[
                   TextField(
                     controller: _commentController,
                     maxLength: 1000,
                     maxLines: 3,
-                    decoration: InputDecoration(
-                      hintText: 'Tulis komentar...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                    decoration: const InputDecoration(
+                      hintText: 'Tulis komentar Anda...',
                     ),
                   ),
+                  const SizedBox(height: 6),
                   Align(
                     alignment: Alignment.centerRight,
-                    child: FilledButton(
-                      onPressed: _isSending ? null : _sendComment,
-                      child: _isSending
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
-                            )
-                          : const Text('Kirim Komentar'),
+                    child: SizedBox(
+                      width: 160,
+                      child: FilledButton(
+                        onPressed: _isSending ? null : _sendComment,
+                        child: _isSending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Kirim Komentar'),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 12),
                 ],
-
-                // Daftar komentar
                 FutureBuilder<List<dynamic>>(
                   future: _commentsFuture,
                   builder: (context, snapshot) {
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const Center(
-                        child: CircularProgressIndicator(),
-                      );
-                    }
-
-                    if (snapshot.hasError) {
-                      return Text(
-                        'Gagal memuat komentar: ${snapshot.error}',
-                        style: const TextStyle(color: Colors.red),
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(
+                          child: CircularProgressIndicator(
+                            color: AppColors.primaryRed,
+                          ),
+                        ),
                       );
                     }
 
                     final comments = snapshot.data ?? [];
-
                     if (comments.isEmpty) {
-                      return const Text('Belum ada komentar.');
+                      return const Text(
+                        'Belum ada komentar pada berita ini.',
+                        style: TextStyle(
+                          color: AppColors.textSecondary,
+                          fontSize: 13.5,
+                        ),
+                      );
                     }
 
                     return Column(
@@ -789,45 +798,44 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                         final commentId = int.tryParse(
                           comment['id'].toString(),
                         );
-
                         final canDelete =
-                            comment['can_delete'] == true &&
-                            commentId != null;
+                            comment['can_delete'] == true && commentId != null;
 
                         return Container(
                           width: double.infinity,
-                          margin: const EdgeInsets.only(bottom: 12),
+                          margin: const EdgeInsets.only(bottom: 10),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: AppColors.surfaceMuted,
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               const CircleAvatar(
-                                radius: 17,
+                                radius: 15,
+                                backgroundColor: AppColors.dark,
                                 child: Icon(
-                                  Icons.person,
-                                  size: 19,
+                                  Icons.person_outline,
+                                  size: 16,
+                                  color: Colors.white,
                                 ),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      comment['name'] ?? 'Pengguna',
+                                      comment['name']?.toString() ?? 'Pengguna',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w800,
                                         fontSize: 13,
                                       ),
                                     ),
-                                    const SizedBox(height: 5),
+                                    const SizedBox(height: 4),
                                     Text(
-                                      comment['comment'] ?? '',
+                                      comment['comment']?.toString() ?? '',
                                       style: const TextStyle(
                                         fontSize: 14,
                                         height: 1.5,
@@ -841,12 +849,10 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                                   tooltip: 'Hapus komentar',
                                   icon: const Icon(
                                     Icons.delete_outline,
-                                    color: Colors.red,
+                                    color: AppColors.primaryRed,
                                     size: 20,
                                   ),
-                                  onPressed: () {
-                                    _deleteComment(commentId);
-                                  },
+                                  onPressed: () => _deleteComment(commentId),
                                 ),
                             ],
                           ),
@@ -854,6 +860,9 @@ class _NewsDetailPageState extends State<NewsDetailPage> {
                       }).toList(),
                     );
                   },
+                ),
+                    ],
+                  ),
                 ),
               ],
             ),

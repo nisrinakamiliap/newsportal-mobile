@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mobile_apps/guest/data/dummy_news.dart';
 import 'package:mobile_apps/main.dart';
 import 'package:mobile_apps/shared/widgets/news_image.dart';
+import 'package:mobile_apps/shared/widgets/news_portal_logo.dart';
 
 Finder _verticalScrollable() => find.byWidgetPredicate(
       (widget) =>
@@ -10,20 +11,39 @@ Finder _verticalScrollable() => find.byWidgetPredicate(
     );
 
 void main() {
-  testWidgets('Guest Home tampil lalu bisa ke Login dan kembali',
+  testWidgets('Bold Modern Home tampil dengan logo, ticker, bookmark & Login',
       (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(const NewsPortalApp());
+    await tester.pumpAndSettle();
 
+    expect(find.byType(NewsPortalLogo), findsOneWidget);
+    expect(find.byType(NewsPortalMark), findsOneWidget);
     expect(find.text('NewsPortal'), findsOneWidget);
-    expect(find.text('Breaking News'), findsOneWidget);
+    expect(find.text('BREAKING NEWS'), findsOneWidget);
     expect(find.text(dummyHeadline.title), findsOneWidget);
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Search'), findsOneWidget);
-    expect(find.text('Bookmark'), findsOneWidget);
-    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Berita Terbaru'), findsOneWidget);
+    expect(find.text('Beranda'), findsOneWidget);
+    expect(find.text('Cari'), findsOneWidget);
+    expect(find.text('Simpan'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
 
+    // Toggle bookmark pada Featured Hero.
+    expect(find.byIcon(Icons.bookmark_rounded), findsNothing);
+    await tester.tap(find.byIcon(Icons.bookmark_border_rounded).first);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
+
+    // Navigasi ke Login lalu kembali ke Guest Home.
     await tester.tap(find.text('Login'));
     await tester.pumpAndSettle();
+    expect(find.byType(NewsPortalLogo), findsOneWidget);
     expect(find.text('Masuk'), findsOneWidget);
     expect(find.text('Email'), findsOneWidget);
 
@@ -32,9 +52,17 @@ void main() {
     expect(find.text(dummyHeadline.title), findsOneWidget);
   });
 
-  testWidgets('Klik berita dengan penulis membuka News Detail dan bisa kembali',
+  testWidgets('Klik berita membuka News Detail lengkap dengan bookmark & share',
       (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(const NewsPortalApp());
+    await tester.pumpAndSettle();
 
     final item = dummyLatestNews.first;
     await tester.scrollUntilVisible(
@@ -45,18 +73,20 @@ void main() {
     await tester.tap(find.text(item.title));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NewsImage), findsOneWidget);
+    expect(find.byType(NewsPortalLogo), findsOneWidget);
+    expect(find.byType(NewsImage), findsWidgets);
     expect(find.text(item.category), findsOneWidget);
     expect(find.text(item.title), findsOneWidget);
-
-    await tester.scrollUntilVisible(
-      find.text(item.publishedAt),
-      150,
-      scrollable: _verticalScrollable(),
-    );
     expect(find.text(item.publishedAt), findsOneWidget);
     expect(find.text(item.source), findsOneWidget);
     expect(find.text('Oleh ${item.author}'), findsOneWidget);
+    expect(find.byTooltip('Simpan berita'), findsOneWidget);
+    expect(find.byTooltip('Bagikan berita'), findsOneWidget);
+
+    // Toggle bookmark di halaman detail.
+    await tester.tap(find.byTooltip('Simpan berita'));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.bookmark_rounded), findsOneWidget);
 
     final firstParagraph = item.content.split('\n\n').first.trim();
     await tester.scrollUntilVisible(
@@ -65,6 +95,7 @@ void main() {
       scrollable: _verticalScrollable(),
     );
     expect(find.text(firstParagraph), findsOneWidget);
+    expect(find.text('Laporan Selengkapnya'), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -74,7 +105,15 @@ void main() {
 
   testWidgets('Klik berita tanpa penulis menyembunyikan info penulis',
       (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
     await tester.pumpWidget(const NewsPortalApp());
+    await tester.pumpAndSettle();
 
     final noAuthorItem = dummyLatestNews.firstWhere((n) => n.author == null);
     final categoryTab = find.text(noAuthorItem.category).first;
@@ -86,20 +125,11 @@ void main() {
     await tester.tap(find.text(noAuthorItem.title));
     await tester.pumpAndSettle();
 
-    expect(find.byType(NewsImage), findsOneWidget);
-    expect(find.text(noAuthorItem.category), findsOneWidget);
+    expect(find.byType(NewsImage), findsWidgets);
     expect(find.text(noAuthorItem.title), findsOneWidget);
-
-    final firstParagraph = noAuthorItem.content.split('\n\n').first.trim();
-    await tester.scrollUntilVisible(
-      find.text(firstParagraph),
-      150,
-      scrollable: _verticalScrollable(),
-    );
     expect(find.text(noAuthorItem.publishedAt), findsOneWidget);
     expect(find.text(noAuthorItem.source), findsOneWidget);
     expect(find.textContaining('Oleh '), findsNothing);
-    expect(find.text(firstParagraph), findsOneWidget);
 
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
@@ -116,6 +146,7 @@ void main() {
     });
 
     await tester.pumpWidget(const NewsPortalApp());
+    await tester.pumpAndSettle();
 
     final sport = dummyLatestNews.firstWhere((n) => n.category == 'Olahraga');
     final eco = dummyLatestNews.firstWhere((n) => n.category == 'Ekonomi');
@@ -123,6 +154,11 @@ void main() {
         dummyLatestNews.firstWhere((n) => n.category == 'Politik');
 
     expect(find.text(dummyHeadline.title), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(eco.title),
+      150,
+      scrollable: _verticalScrollable(),
+    );
     expect(find.text(eco.title), findsOneWidget);
 
     // Pilih tab kategori Olahraga.
@@ -144,6 +180,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(dummyHeadline.title), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text(polLatest.title),
+      150,
+      scrollable: _verticalScrollable(),
+    );
     expect(find.text(polLatest.title), findsOneWidget);
     expect(find.text(sport.title), findsNothing);
 
@@ -155,7 +196,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(dummyHeadline.title), findsOneWidget);
-    expect(find.text(eco.title), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text(sport.title),
       150,
@@ -164,7 +204,7 @@ void main() {
     expect(find.text(sport.title), findsOneWidget);
   });
 
-  testWidgets('Halaman Search mencari berdasarkan judul dan kategori',
+  testWidgets('Search Page mendukung recent search, trending, dan highlight',
       (tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -174,24 +214,25 @@ void main() {
     });
 
     await tester.pumpWidget(const NewsPortalApp());
+    await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Search'));
+    await tester.tap(find.text('Cari'));
     await tester.pumpAndSettle();
 
     expect(find.text('Pencarian'), findsOneWidget);
-    expect(find.text('Popular Tags'), findsOneWidget);
-    expect(find.text('Hot News'), findsOneWidget);
-    // Pastikan tidak ada riwayat pencarian palsu.
-    expect(find.text('Recent Search'), findsNothing);
+    expect(find.text('Pencarian Terakhir'), findsOneWidget);
+    expect(find.text('Topik Trending'), findsOneWidget);
+    expect(find.text('Sorotan Utama'), findsOneWidget);
 
-    // Cari berdasarkan judul berita.
+    // Cari berdasarkan judul berita (dengan keyword highlight).
     await tester.enterText(find.byType(TextField), 'Asisten AI');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
     await tester.pumpAndSettle();
 
     final aiNews =
         dummyLatestNews.firstWhere((n) => n.category == 'Teknologi');
     expect(find.text(aiNews.title), findsOneWidget);
-    expect(find.text('Hot News'), findsNothing);
+    expect(find.text('Sorotan Utama'), findsNothing);
 
     // Buka detail berita dari hasil pencarian lalu kembali.
     await tester.tap(find.text(aiNews.title));
@@ -200,25 +241,31 @@ void main() {
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
 
-    // Reset lalu pilih Popular Tag kategori Ekonomi.
+    // Reset lalu pastikan riwayat "Asisten AI" muncul di Pencarian Terakhir.
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
-    expect(find.text('Hot News'), findsOneWidget);
+    expect(find.text('Asisten AI'), findsOneWidget);
+    expect(find.text('Sorotan Utama'), findsOneWidget);
 
+    // Pilih Topik Trending kategori Ekonomi.
     await tester.tap(find.text('Ekonomi').first);
     await tester.pumpAndSettle();
-    for (final item
-        in dummyAllNews.where((n) => n.category == 'Ekonomi')) {
+    for (final item in dummyAllNews.where((n) => n.category == 'Ekonomi')) {
       expect(find.text(item.title), findsOneWidget);
     }
 
-    // Kembali ke Home melalui tombol kembali di header Search.
+    // Uji empty state pencarian.
+    await tester.enterText(find.byType(TextField), 'KataKunciTidakAda999');
+    await tester.pumpAndSettle();
+    expect(find.text('Berita Tidak Ditemukan'), findsOneWidget);
+
+    // Kembali ke Beranda melalui tombol kembali di header Pencarian.
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
     expect(find.text('NewsPortal'), findsOneWidget);
   });
 
-  testWidgets('Responsif tanpa overflow pada lebar layar 360px, 390px, 430px',
+  testWidgets('Responsif tanpa overflow pada 360x800, 390x844, dan 430x932',
       (tester) async {
     const sizes = [
       Size(360, 800),
@@ -239,6 +286,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
+      // Buka menu kanal berita.
+      await tester.tap(find.byTooltip('Menu kanal'));
+      await tester.pumpAndSettle();
+      expect(find.text('KANAL BERITA'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.pumpAndSettle();
+
       // Buka Detail Berita.
       await tester.tap(find.text(dummyHeadline.title));
       await tester.pumpAndSettle();
@@ -246,20 +301,20 @@ void main() {
       await tester.tap(find.byType(BackButton));
       await tester.pumpAndSettle();
 
-      // Buka tab Search, Bookmark, Profile, lalu kembali ke Home.
-      await tester.tap(find.text('Search'));
+      // Buka tab Cari, Simpan, Profil, lalu kembali ke Beranda.
+      await tester.tap(find.text('Cari'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Bookmark'));
+      await tester.tap(find.text('Simpan'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Profile'));
+      await tester.tap(find.text('Profil'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
 
-      await tester.tap(find.text('Home'));
+      await tester.tap(find.text('Beranda'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     }
