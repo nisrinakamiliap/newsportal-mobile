@@ -1,8 +1,8 @@
-
 import 'package:flutter/material.dart';
 
 import '../../core/navigation/app_routes.dart';
 import '../../core/services/api_service.dart';
+import '../../core/theme/app_theme.dart';
 import 'admin_articles_page.dart';
 import 'admin_categories_page.dart';
 
@@ -49,39 +49,49 @@ class _AdminHomePageState extends State<AdminHomePage> {
   }
 
   Future<void> openCategoriesPage() async {
-  await Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (context) => AdminCategoriesPage(
-        token: widget.token,
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AdminCategoriesPage(
+          token: widget.token,
+        ),
       ),
-    ),
-  );
+    );
 
-  if (mounted) {
-    refreshStats();
+    if (mounted) {
+      refreshStats();
+    }
   }
-}
+
   Widget statCard(String title, dynamic value, IconData icon) {
     return Card(
       elevation: 1,
-      color: Colors.white,
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.primaryContainer),
       ),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, size: 28, color: const Color(0xFF172B4D)),
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                color: AppColors.primaryContainer,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, size: 23, color: AppColors.primaryNavy),
+            ),
             const SizedBox(height: 14),
             Text(
               '$value',
               style: const TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF172B4D),
+                color: AppColors.primaryNavy,
               ),
             ),
             const SizedBox(height: 5),
@@ -89,7 +99,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
               title,
               style: const TextStyle(
                 fontSize: 13,
-                color: Colors.black54,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
@@ -105,7 +115,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
     required VoidCallback onTap,
   }) {
     return Card(
-      color: Colors.white,
+      color: AppColors.surface,
       elevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -113,15 +123,24 @@ class _AdminHomePageState extends State<AdminHomePage> {
       child: ListTile(
         contentPadding: const EdgeInsets.all(16),
         leading: CircleAvatar(
-          backgroundColor: const Color(0xFFE9EDF5),
-          child: Icon(icon, color: const Color(0xFF172B4D)),
+          backgroundColor: AppColors.primaryContainer,
+          child: Icon(icon, color: AppColors.primaryNavy),
         ),
         title: Text(
           title,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+            color: AppColors.textPrimary,
+          ),
         ),
-        subtitle: Text(description),
-        trailing: const Icon(Icons.chevron_right),
+        subtitle: Text(
+          description,
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
+        trailing: const Icon(
+          Icons.chevron_right,
+          color: AppColors.accentRed,
+        ),
         onTap: onTap,
       ),
     );
@@ -130,9 +149,32 @@ class _AdminHomePageState extends State<AdminHomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F7F8),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Dashboard Admin'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              decoration: BoxDecoration(
+                color: AppColors.primaryNavy,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(
+                Icons.newspaper_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+            const SizedBox(width: 10),
+            const Text('Dashboard Admin'),
+          ],
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1),
+        ),
         actions: [
           IconButton(
             onPressed: refreshStats,
@@ -149,18 +191,37 @@ class _AdminHomePageState extends State<AdminHomePage> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
-            const Text(
-              'Selamat Datang, Admin!',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF172B4D),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [
+                    AppColors.primaryNavy,
+                    Color(0xFF3B82F6),
+                  ],
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                ),
+                borderRadius: BorderRadius.circular(14),
               ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'Berikut ringkasan data NewsHub saat ini.',
-              style: TextStyle(color: Colors.black54),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Selamat Datang, Admin!',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Berikut ringkasan data NewsHub saat ini.',
+                    style: TextStyle(color: Color(0xFFE0ECFF)),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 22),
 
@@ -246,7 +307,7 @@ class _AdminHomePageState extends State<AdminHomePage> {
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFF172B4D),
+                color: AppColors.primaryNavy,
               ),
             ),
 
@@ -271,6 +332,8 @@ class _AdminHomePageState extends State<AdminHomePage> {
       ),
       floatingActionButton: FloatingActionButton(
         tooltip: 'Kembali ke halaman Guest',
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
         onPressed: () {
           Navigator.pushNamedAndRemoveUntil(
             context,
