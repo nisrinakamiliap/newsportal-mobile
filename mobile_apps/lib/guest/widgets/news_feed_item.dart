@@ -4,7 +4,7 @@ import '../../core/theme/app_theme.dart';
 import '../../shared/widgets/news_image.dart';
 import '../data/dummy_news.dart';
 
-/// Baris berita horizontal: thumbnail di kiri, kategori + judul + metadata di kanan.
+/// Baris berita editorial: thumbnail di kiri, kategori + judul + metadata di kanan.
 class NewsFeedItem extends StatelessWidget {
   const NewsFeedItem({
     super.key,
@@ -20,14 +20,14 @@ class NewsFeedItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final thumbWidth = compact ? 76.0 : 92.0;
-    final thumbHeight = compact ? 68.0 : 76.0;
+    final thumbWidth = compact ? 82.0 : 104.0;
+    final thumbHeight = compact ? 68.0 : 82.0;
 
     return InkWell(
       onTap: onTap,
       child: Padding(
         padding: EdgeInsets.symmetric(
-          vertical: compact ? 11 : 14,
+          vertical: compact ? 11 : 12,
           horizontal: 16,
         ),
         child: Row(
@@ -37,7 +37,7 @@ class NewsFeedItem extends StatelessWidget {
               imageUrl: item.imageUrl,
               width: thumbWidth,
               height: thumbHeight,
-              borderRadius: 8,
+              borderRadius: 2,
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -51,7 +51,7 @@ class NewsFeedItem extends StatelessWidget {
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: AppColors.primaryNavy,
                       fontWeight: FontWeight.w600,
-                      fontSize: 11.5,
+                      fontSize: 11,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -60,8 +60,8 @@ class NewsFeedItem extends StatelessWidget {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium?.copyWith(
-                      fontSize: compact ? 14 : 15,
-                      fontWeight: FontWeight.w600,
+                      fontSize: compact ? 14 : 15.5,
+                      fontWeight: FontWeight.w700,
                       height: 1.32,
                       color: AppColors.textPrimary,
                     ),

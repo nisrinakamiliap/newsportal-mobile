@@ -42,9 +42,13 @@ class _SearchPageState extends State<SearchPage> {
       if (!mounted) return;
 
       setState(() {
-        _articles = data.map<NewsItem>((item) {
+        final mapped = data.map<NewsItem>((item) {
           final content = item['content']?.toString() ?? '';
           final createdAt = item['created_at']?.toString() ?? '';
+          final categoryValue = item['category'] ?? item['category_name'];
+          final category = categoryValue is Map
+              ? (categoryValue['name'] ?? '').toString()
+              : (categoryValue?.toString() ?? '');
 
           return NewsItem(
             id: int.tryParse(item['id'].toString()) ?? 0,
@@ -53,7 +57,7 @@ class _SearchPageState extends State<SearchPage> {
                 ? '${content.substring(0, 120)}...'
                 : content,
             content: content,
-            category: item['category']?.toString() ?? '',
+            category: category,
             time: createdAt,
             publishedAt: createdAt,
             author: item['author']?.toString(),
@@ -61,15 +65,14 @@ class _SearchPageState extends State<SearchPage> {
             source: 'NewsHub',
           );
         }).toList();
+        _articles = mapped.isEmpty ? dummyAllNews : mapped;
       });
     } catch (e) {
       if (!mounted) return;
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Gagal memuat berita dari server.'),
-        ),
-      );
+      setState(() {
+        _articles = dummyAllNews;
+      });
     }
   }
 
@@ -231,7 +234,7 @@ class _SearchInputBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: AppColors.surfaceMuted,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(4),
       ),
       child: TextField(
         controller: controller,
@@ -293,13 +296,13 @@ class _PopularTagItem extends StatelessWidget {
     return Material(
       color: isSelected ? AppColors.primaryNavy : AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(2),
         side: BorderSide(
           color: isSelected ? AppColors.primaryNavy : AppColors.divider,
         ),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(2),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
